@@ -8,7 +8,7 @@ The aim of this thesis is to design, implement and evaluate a laminar cortical-c
 
 Each element of the aim answers one part of the gap. The SDR substrate, with its minicolumns, dendritic segments and local continual learning, is taken over from the HTM tradition (Section 2.2). The two operators follow the compartmental division of inhibition described in Section 1.3: the PV-like operator acts on the summed drive that reaches the output compartment, and the SST-like operator acts on the apical input before it is combined with basal drive. The test of differential contribution is the question that neither tradition has asked of this substrate. As in the hippocampal models reviewed in Section 2.1, which mode is active is set from outside the column, by presenting it with an encoding or a retrieval condition; what the thesis examines is how the two operators share the work within each mode.
 
-The term *associative-memory column* is used here for a column that stores SDR assemblies and later recalls them from a cue, in the sense of the associative extensions of the HTM tradition reviewed in Section 2.3. It does not refer to Kanerva's Sparse Distributed Memory as a specific formalism, although the principle of sparse, similarity-based storage and recall is shared.
+The term *associative-memory column* is used in the descriptive sense set out in Section 2.3.1: a column that stores SDR assemblies and later recalls them from a cue, not Kanerva's Sparse Distributed Memory as a formalism.
 
 ## 4.2 Research Questions
 
