@@ -14,8 +14,8 @@ sources: \textcite{white1989} and the \emph{Handbook of Brain Microcircuits} \pa
 
 The \unitname{} is deliberately confined to biology described on its own terms. It identifies the layers, cell types, and connections of 
 the circuit, the direction and character of the information flow through it, and the distinct roles of its inhibitory and thalamic 
-elements, but it does not map any of these onto components of the computational model. That correspondence is deferred to the bridge 
-chapter. The separation is methodological, not presentational: the biology must stand as an independent description if the model is 
+elements, but it does not map any of these onto components of the computational model. That correspondence is deferred to the 
+model chapter. The separation is methodological, not presentational: the biology must stand as an independent description if the model is 
 later to be evaluated against it, rather than being cast in whatever terms most flatter the model.
 
 The unit of description is a single cortical column together with the thalamic circuitry to which it is reciprocally connected. The 
@@ -131,7 +131,7 @@ kinetics and dense, relatively non-selective local connectivity also make them t
 in the gamma band \parencite{tremblay2016}. SST cells, by contrast, target the distal dendrites. The archetype is the Martinotti cell, 
 whose ascending axon ramifies in layer 1 among the apical tufts of pyramidal cells \parencite{tremblay2016}; SST inhibition therefore
  acts on the compartment that receives top-down feedback, and is positioned to control dendritic integration and the regenerative 
- dendritic events described in Section~\ref{sec:bio-excitatory} rather than somatic output.
+ dendritic events described in Section~\ref{sec:bio-excitatory} rather than somatic output. SST inhibition is also slower to arrive than PV inhibition. In layer 5, the synapses that pyramidal cells make onto Martinotti cells facilitate, so that a single spike barely recruits them but sustained firing does, and the resulting inhibition of the apical and tuft dendrites of neighboring pyramidal cells peaks a few hundred milliseconds after the firing begins \parencite{silberberg2007}. Both classes contact most pyramidal cells within about 200~$\mu$m, forming a dense and largely non-selective blanket of inhibition in which PV inhibition is fast and transient while SST inhibition is recruited slowly and persists \parencite{karnani2014}.
 
 The 5HT3aR class contains the remaining two components. VIP cells, expressing vasoactive intestinal peptide, are the disinhibitory
  element of the circuit: rather than targeting pyramidal cells directly, they preferentially inhibit other interneurons (SST cells above all, and PV cells to a lesser degree), so that their activation releases the pyramidal cell, and specifically its dendrites, 
@@ -187,7 +187,7 @@ the numerically dominant input at any stage. The thalamocortical projection acco
 
 The inhibitory interneurons of Section~\ref{sec:bio-inhibitory} are woven into this excitatory template at every stage. In the input 
 layer, thalamocortical afferents contact PV cells as well as excitatory neurons, so that thalamic drive arrives with a brief lag of 
-perisomatic feedforward inhibition that sharpens the timing and gain of the layer-4 response. More generally, because each excitatory 
+perisomatic feedforward inhibition that sharpens the timing and gain of the layer-4 response, narrowing the window in which thalamic inputs can summate to between 1 and 10~ms and so increasing the temporal precision of cortical responses \parencite{gabernet2005}. More generally, because each excitatory 
 projection is accompanied by the compartment-specific inhibition described earlier (perisomatic from PV cells, dendritic from SST cells, disinhibitory gating from VIP cells), the flow along the spine is everywhere shaped by the balance of excitation and inhibition rather 
  than by excitation alone \parencite{tremblay2016}.
 
