@@ -6,6 +6,7 @@ All parameters are captured here — no magic numbers elsewhere in the code.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from typing import Any
 
 __all__ = [
     "ScalarEncoderConfig",
@@ -17,6 +18,7 @@ __all__ = [
     "ReliabilityConfig",
     "ConsensusConfig",
     "HALOConfig",
+    "TaskConfig",
 ]
 
 _VALID_AGGREGATIONS = frozenset({"or", "weighted_sum"})
@@ -373,6 +375,50 @@ class ConsensusConfig:
             )
 
 
+_VALID_TASK_ENCODER_HINTS = {"scalar", "category", "raw"}
+
+
+@dataclass
+class TaskConfig:
+    """Selects and parameterises a concrete :class:`~halo.tasks.Task` (issue #32).
+
+    One generic config (``type`` + ``params``) rather than a per-task union, so
+    adding a task means registering a class in ``halo/tasks/`` with no edit to
+    this file.  Task-specific parameters are validated by the task itself.
+
+    Parameters
+    ----------
+    type:
+        Registry key of the concrete task, e.g. ``"sequence"``.
+    n_input_dim:
+        Input width the task produces; must match ``HALOConfig.n_input_dim``.
+    encoder_hint:
+        Optional.  If given, must match the task's own ``encoder_hint``
+        (``"scalar"``, ``"category"`` or ``"raw"``); checked in ``build_task``.
+    seed:
+        Seed passed to ``Task.reset`` for a reproducible stream.
+    params:
+        Task-specific keyword arguments.
+    """
+
+    type: str
+    n_input_dim: int
+    encoder_hint: str | None = None
+    seed: int = 0
+    params: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        if not self.type:
+            raise ValueError("task.type must be a non-empty registry key")
+        if self.n_input_dim < 1:
+            raise ValueError(f"task.n_input_dim must be ≥ 1, got {self.n_input_dim}")
+        if self.encoder_hint is not None and self.encoder_hint not in _VALID_TASK_ENCODER_HINTS:
+            raise ValueError(
+                f"task.encoder_hint must be one of {sorted(_VALID_TASK_ENCODER_HINTS)}, "
+                f"got {self.encoder_hint!r}"
+            )
+
+
 @dataclass
 class HALOConfig:
     """Top-level configuration for the full HALO pipeline."""
@@ -388,6 +434,7 @@ class HALOConfig:
     seed: int
     encoder: ScalarEncoderConfig | CategoryEncoderConfig | None = None
     heterarchical: HeterarchicalConfig = field(default_factory=HeterarchicalConfig)
+    task: TaskConfig | None = None
 
     def __post_init__(self) -> None:
         if self.n_units < 1:
@@ -400,4 +447,9 @@ class HALOConfig:
             raise ValueError(
                 f"encoder.n must equal n_input_dim "
                 f"(got encoder.n={self.encoder.n}, n_input_dim={self.n_input_dim})"
+            )
+        if self.task is not None and self.task.n_input_dim != self.n_input_dim:
+            raise ValueError(
+                f"task.n_input_dim must equal n_input_dim "
+                f"(got task.n_input_dim={self.task.n_input_dim}, n_input_dim={self.n_input_dim})"
             )
