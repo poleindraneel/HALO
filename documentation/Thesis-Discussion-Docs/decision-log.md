@@ -1,0 +1,161 @@
+# Thesis Decision Log
+
+Working record of the decisions taken during the thesis, why they were taken, and what is still open. It runs in parallel with the code and feeds the later chapters (Methodology, Implementation, Results, Discussion). Each decision names the chapter it feeds, so that writing the Methodology chapter starts from this file rather than from memory.
+
+**How to use it**
+
+- Add a decision when something is settled, not when it is first discussed. Open items go in the Open Questions table until they are settled.
+- Never delete a decision. If one is reversed, add a new entry that supersedes it and mark the old one "Superseded by D-xx".
+- "Approved by" records who settled it: Subham, Pole, or both.
+- Last updated: 6 December 2026.
+
+---
+
+## 1. Current Status
+
+| Area | State |
+|---|---|
+| Literature review (#50 to #53) | Done. Sent to Pole on #53, 18 Oct 2026. #51 still open on GitHub but his last comment is addressed. |
+| Task suite (#32, #33, #34) | PR #56 open against `main`, reviewer Pole, milestone Phase 3. Waiting for review. |
+| H1 / Simulation 1 encoding half (#43, #54, #47) | Decisions D-12 to D-14 taken. Implementation not started. |
+| H1b timing (#55) | Deferred until H1a is done. |
+| H2, H3, H4 and Simulations 2 and 3 | Not started. Sim 1 design questions for H2 still open (see Section 4). |
+
+---
+
+## 2. Decisions
+
+### Framing and scope
+
+**D-01. Mode is set externally, not decided by the circuit.**
+Date: Oct 2026. Approved by: Subham.
+Decision: Encoding versus retrieval is set by the experimental condition, in the same way theta phase sets it in Hasselmo and in Cutsuridis et al. (2010). The thesis tests the division of labour between PV and SST inhibition, not a circuit that decides its own mode.
+Why: A self-arbitrating circuit was never in the proposal and would add a mechanism the literature does not support well.
+Feeds: Methodology (simulation conditions), Discussion (limitations).
+
+**D-02. H3 is about which representation is expressed, not about mode.**
+Date: Oct 2026. Approved by: Subham.
+Decision: H3 is framed as apical and basal arbitration of which representation is expressed in L2/3.
+Feeds: Methodology (H3 test), Results.
+
+**D-03. Novelty claim is the combination.**
+Date: Oct 2026. Approved by: Subham.
+Decision: The thesis does not claim nobody has studied PV and SST roles. It claims nobody has combined the two interneuron operators and an encoding and retrieval test on an HTM and SDR substrate. Cutsuridis et al. (2010) is the closest precedent and is named as such.
+Feeds: Introduction, Discussion.
+
+**D-04. No separate bridge chapter.**
+Date: Oct 2026. Approved by: Subham.
+Decision: The mapping from biology to model is written in the Methodology chapter when implementation starts.
+Feeds: Methodology (model description).
+
+**D-05. Keep H1b with its fallback.**
+Date: Oct 2026. Approved by: Subham.
+Decision: H1b (timing) stays in scope. If the timing extension proves infeasible, H1 falls back to assembly size only.
+Feeds: Methodology (H1 tests), Results.
+
+**D-06. The k-WTA falsification check is the go/no-go gate (RQ3).**
+Date: Oct 2026. Approved by: Subham.
+Decision: Before any later simulation is committed, the model must show that PV divisive normalisation behaves differently from k-WTA: variable assembly size and a reachable empty assembly. If it does not, stop and rethink before H2.
+Feeds: Methodology (validation), Results (first result).
+
+### Repository and workflow
+
+**D-07. Thesis writing and code stay on separate branches.**
+Date: Oct 2026. Approved by: Subham.
+Decision: Thesis documents live on `subham/phase2/contextual-task-suite` and never merge to `main`. Code reaches `main` through focused PRs from branches made off `main`. After a PR merges, `main` is merged back into the thesis branch.
+Feeds: Implementation (software process).
+
+**D-08. Task suite goes to `main` as one PR.**
+Date: 6 Dec 2026. Approved by: Subham.
+Decision: #32, #33 and #34 are submitted together as PR #56 rather than three stacked PRs, because #33 and #34 cannot be reviewed without #32.
+Feeds: Implementation.
+
+**D-09. Task code lives in `halo/tasks/`, its config in `schema.py`.**
+Date: 6 Dec 2026. Approved by: Subham (pending Pole's review).
+Decision: Code moved from `features/tasks` to `halo/tasks`, tests to `tests/tasks`. `TaskConfig` is one generic config (`type` plus `params`) in `halo/config/schema.py`, with an optional `HALOConfig.task` built by the YAML loader. Tasks emit raw values plus an `encoder_hint`; the pipeline keeps owning encoding.
+Feeds: Implementation (task suite).
+
+**D-10. Input sparsity is set explicitly.**
+Date: 6 Dec 2026. Approved by: Subham.
+Decision: `SequenceTask` and `ContextSwitchTask` take an explicit `params['w']` (active bits per symbol). The old rule `w = n_input_dim // K` gave 25% input density for K = 4, which is not sparse.
+Feeds: Methodology (input encoding).
+
+**D-11. H1a is built without the task suite.**
+Date: 6 Dec 2026. Approved by: Subham.
+Decision: H1a runs on synthetic drive sweeps, so it starts on its own branch off `main` and does not wait for PR #56.
+Feeds: Implementation.
+
+### H1a and the k-WTA gate
+
+**D-12. Calibration: match k-WTA at one reference drive.**
+Date: 6 Dec 2026. Approved by: Subham.
+Decision: λ is fixed at 1, since it rescales every `r_i` equally and only trades off against θ. θ is calibrated so that at a reference input strength (median drive) the PV operator gives the same assembly size as k-WTA: 2% of 2048 columns, about 41 active. ε is treated as the weak-input parameter that sets where the assembly goes empty, and is reported rather than tuned away. A small sweep of θ around the calibrated value is reported to show the result does not depend on one setting.
+Why: Both arms start from the same operating point, so any difference as drive changes comes from the selection rule.
+Caveat: The match is exact only at the reference drive. State this in the Methodology chapter.
+Feeds: Methodology (parameter calibration), Results (sensitivity).
+
+**D-13. Learning frozen for the gate, switched on afterwards.**
+Date: 6 Dec 2026. Approved by: Subham.
+Decision: In the gate, both arms receive the identical drive vector from the same frozen random proximal connections, with learning and boosting both off. The only difference is the selection rule (top-k versus `r_i > θ`). Simulation 2 (#48) then reruns with learning on.
+Why: Boosting is designed to even out how often each column wins, which directly counteracts the variable assembly size being tested.
+Caveat: The gate result is about the operator, not about a trained column. Simulation 2 covers the trained case.
+Feeds: Methodology (experimental control), Results.
+
+**D-14. L2/3 returns the graded response as an output.**
+Date: 6 Dec 2026. Approved by: Subham.
+Decision: L2/3 returns both the binary mask (HTM compatible) and the graded `r_i` as an output field that downstream code and metrics can read. Temporal Memory stays out of L2/3 until the retrieval half of Simulation 1.
+Why: This meets #54's requirement that the graded output is retained downstream, and gives H1b a first timing proxy: if latency falls as `r_i` rises, ranking by `r_i` gives a within-step firing order.
+Caveat: Deriving firing order from `r_i` is an assumption H1b still has to justify, or fall back per D-05.
+Feeds: Methodology (L2/3 model), Results (H1b).
+
+---
+
+## 3. Parked Ideas
+
+| Idea | Decide when |
+|---|---|
+| Kanerva-style retrieval test: cue the trained column with a stored pattern degraded by increasing noise and measure how much of the original assembly is recovered. | When Simulation 2 is designed. |
+| Make `ContextSwitchTask` generate fresh blocks instead of cycling `n_blocks` (flagged in PR #56). | When the evaluation harness (#36) is built, or if Pole asks in review. |
+
+---
+
+## 4. Open Questions
+
+These mostly concern H2 and the retrieval half of Simulation 1, and are to be settled with Pole in a Simulation 1 design session before that half is built.
+
+| # | Question | Why it matters |
+|---|---|---|
+| Q-01 | In the retrieval condition the apical cue alone drives L2/3. Should it only modulate, as HTM and Larkum suggest? | As written, it breaks the "modulate, not drive" principle. |
+| Q-02 | The SST gate applies a uniform attenuation that cancels inside the PV division. What should SST act on? | In a quick simulation it had no effect on a binary cue, and with a weaker competing input it let competitors win, the opposite of H2. |
+| Q-03 | Should SST be recruited by the column's own firing and inhibit broadly, as Karnani et al. (2014) and Silberberg and Markram (2007) suggest? | Changes the SST model in #44 and #47. |
+| Q-04 | The L5 retrieval cue is a full copy of the stored pattern. Should it be partial or degraded? | A full copy makes recall circular. |
+| Q-05 | There is no L2/3 to L2/3 recurrence, so activity cannot spread. Is recurrence in scope? | Needed for any pattern completion claim. |
+| Q-06 | No store-then-partial-cue task exists yet. Build it as a task in the suite, or as part of the Simulation 1 runner? | Retrieval cannot be tested without it. |
+| Q-07 | #47 cites `h1_encoding_gap_analysis.md` and `Layered_Encoding_Retrieval_Hypothesis_and_Simulation_Plan.md`, which are not in the repo. Ask Pole for them or drop the references. | Missing references in the issue. |
+
+---
+
+## 5. Work Log
+
+| Date | What happened |
+|---|---|
+| 18 Oct 2026 | Literature review sent to Pole (comment on #53). |
+| 6 Dec 2026 | Code on the thesis branch reviewed; task suite moved into `halo/tasks`, TaskConfig and loader wiring added, explicit `w` added. 316 tests pass. PR #56 opened. |
+| 6 Dec 2026 | H1a decisions D-12 to D-14 taken. This log started. |
+
+---
+
+## 6. Chapter Map
+
+Where each decision ends up in the thesis, so nothing is lost when the chapters are written.
+
+| Chapter | Decisions |
+|---|---|
+| Introduction | D-03 |
+| Methodology: model description | D-04, D-14 |
+| Methodology: simulation conditions and controls | D-01, D-06, D-12, D-13 |
+| Methodology: hypotheses and tests | D-02, D-05 |
+| Methodology: input encoding | D-10 |
+| Implementation | D-07, D-08, D-09, D-11 |
+| Results | D-06, D-12, D-13, D-14 |
+| Discussion | D-01, D-03 |
