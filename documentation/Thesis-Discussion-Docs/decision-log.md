@@ -17,7 +17,7 @@ Working record of the decisions taken during the thesis, why they were taken, an
 |---|---|
 | Literature review (#50 to #53) | Done. Sent to Pole on #53, 18 Oct 2026. #51 still open on GitHub but his last comment is addressed. |
 | Task suite (#32, #33, #34) | PR #56 open against `main`, reviewer Pole, milestone Phase 3. Waiting for review. |
-| H1 / Simulation 1 encoding half (#43, #54, #47) | Decisions D-12 to D-14 taken. Implementation not started. |
+| H1 / Simulation 1 encoding half (#43, #54, #47) | Decisions D-12 to D-14 taken. Next: feasibility study (D-15) before any HALO integration. |
 | H1b timing (#55) | Deferred until H1a is done. |
 | H2, H3, H4 and Simulations 2 and 3 | Not started. Sim 1 design questions for H2 still open (see Section 4). |
 
@@ -108,6 +108,12 @@ Why: This meets #54's requirement that the graded output is retained downstream,
 Caveat: Deriving firing order from `r_i` is an assumption H1b still has to justify, or fall back per D-05.
 Feeds: Methodology (L2/3 model), Results (H1b).
 
+**D-15. Feasibility study before integration.**
+Date: 6 Dec 2026. Approved by: Subham.
+Decision: Before building `LaminarConfig` or `LaminarCorticalUnit`, run a standalone feasibility script outside HALO: frozen random proximal connections, input drive swept from weak to strong, k-WTA against the PV operator across several values of ε, several input shapes and seeds, with plots. Its outcome settles Q-08 and the exact wording of H1a.
+Why: A quick prototype (2048 columns, input density 1% to 40%, θ calibrated to 41 active at 8% density) showed the gate is likely to pass, since PV differs from k-WTA in every setting, but that the direction of the drive and assembly-size relationship depends on ε. With ε near 0 the assembly shrinks as drive rises; with larger ε it grows.
+Feeds: Methodology (parameter regime), Results (first result).
+
 ---
 
 ## 3. Parked Ideas
@@ -131,6 +137,7 @@ These mostly concern H2 and the retrieval half of Simulation 1, and are to be se
 | Q-04 | The L5 retrieval cue is a full copy of the stored pattern. Should it be partial or degraded? | A full copy makes recall circular. |
 | Q-05 | There is no L2/3 to L2/3 recurrence, so activity cannot spread. Is recurrence in scope? | Needed for any pattern completion claim. |
 | Q-06 | No store-then-partial-cue task exists yet. Build it as a task in the suite, or as part of the Simulation 1 runner? | Retrieval cannot be tested without it. |
+| Q-08 | Which ε regime is biologically justified, and therefore does H1a predict that assembly size grows or shrinks with input drive? | The prototype shows the sign flips with ε, so the parameter would otherwise decide the result. Settle with the feasibility study (D-15). |
 | Q-07 | #47 cites `h1_encoding_gap_analysis.md` and `Layered_Encoding_Retrieval_Hypothesis_and_Simulation_Plan.md`, which are not in the repo. Ask Pole for them or drop the references. | Missing references in the issue. |
 
 ---
@@ -142,6 +149,7 @@ These mostly concern H2 and the retrieval half of Simulation 1, and are to be se
 | 18 Oct 2026 | Literature review sent to Pole (comment on #53). |
 | 6 Dec 2026 | Code on the thesis branch reviewed; task suite moved into `halo/tasks`, TaskConfig and loader wiring added, explicit `w` added. 316 tests pass. PR #56 opened. |
 | 6 Dec 2026 | H1a decisions D-12 to D-14 taken. This log started. |
+| 6 Dec 2026 | Quick PV versus k-WTA prototype run; found the ε dependence (Q-08). Decided on a feasibility study first (D-15). |
 
 ---
 
@@ -153,7 +161,7 @@ Where each decision ends up in the thesis, so nothing is lost when the chapters 
 |---|---|
 | Introduction | D-03 |
 | Methodology: model description | D-04, D-14 |
-| Methodology: simulation conditions and controls | D-01, D-06, D-12, D-13 |
+| Methodology: simulation conditions and controls | D-01, D-06, D-12, D-13, D-15 |
 | Methodology: hypotheses and tests | D-02, D-05 |
 | Methodology: input encoding | D-10 |
 | Implementation | D-07, D-08, D-09, D-11 |
