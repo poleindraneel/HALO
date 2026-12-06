@@ -17,6 +17,7 @@ from halo.config.schema import (
     ThalamicConfig,
     TRNConfig,
     CorticalConfig,
+    TaskConfig,
 )
 
 logger = logging.getLogger(__name__)
@@ -78,6 +79,7 @@ def load_config(path: str | Path) -> HALOConfig:
         if "heterarchical" in raw
         else HeterarchicalConfig()
     )
+    task = TaskConfig(**raw["task"]) if "task" in raw else None
 
     cfg = HALOConfig(
         n_units=int(raw["n_units"]),
@@ -91,6 +93,7 @@ def load_config(path: str | Path) -> HALOConfig:
         seed=int(raw["seed"]),
         encoder=encoder,
         heterarchical=heterarchical,
+        task=task,
     )
     logger.info("Config loaded: %d units, %d steps", cfg.n_units, cfg.max_steps)
     return cfg

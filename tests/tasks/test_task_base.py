@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from features.tasks.base import Task, TaskLabel
+from halo.tasks.base import Task, TaskLabel
 
 
 # A minimal in-test concrete task used only to exercise the ABC contract.

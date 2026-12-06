@@ -26,12 +26,13 @@ from __future__ import annotations
 
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from typing import Any
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
 import numpy as np
+
 if TYPE_CHECKING:
-    from features.tasks.config import TaskConfig
-__all__ = ["TaskInput", "EncoderHint", "TaskLabel", "Task"]
+    from halo.config.schema import TaskConfig
+__all__ = ["EncoderHint", "Task", "TaskInput", "TaskLabel"]
 
 # A single raw input value the pipeline knows how to consume.
 # (Matches halo/orchestration/pipeline.py::_prepare_input accepted types.)
@@ -40,7 +41,7 @@ TaskInput = np.ndarray | float | str
 # Tells the harness which encoder family fits this task's raw inputs.
 #   "scalar"   -> ScalarEncoder          (raw input is a float)
 #   "category" -> CategoryEncoder        (raw input is a str)
-#   "raw"      -> no encoder; input is already an np.ndarray bit-vector
+#   "raw"      -> no encoder; the np.ndarray is passed to the pipeline as is
 EncoderHint = str
 
 
@@ -61,7 +62,7 @@ class TaskLabel:
         ``None`` for unsupervised / no-target tasks (e.g. random noise).
     context_id:
         Which latent context generated this step, or ``None`` if the task
-        is single-context.  Used by the multi-context tasks (#3/#4) to score
+        is single-context.  Used by the multi-context tasks (#34, #41, #42) to score
         context-disambiguation.
     meta:
         Free-form provenance/debug fields (never used for scoring).
@@ -91,9 +92,9 @@ class Task(ABC):
     #: Registry key.  Every concrete subclass overrides this.
     name: str = ""
 
-    def __init__(self,config:TaskConfig):
-        """Every task is a built from. a class:`TaskConfig`(see registry.built_task)."""
-        self._config=config
+    def __init__(self, config: TaskConfig) -> None:
+        """Every task is built from a :class:`TaskConfig` (see ``registry.build_task``)."""
+        self._config = config
 
     @abstractmethod
     def reset(self, seed: int) -> None:
@@ -149,7 +150,7 @@ class Task(ABC):
         """Latent context active at *step*, or ``None`` for single-context tasks.
 
         Default implementation returns ``None``.  Multi-context tasks
-        (#3/#4) override this.  Provided as a queryable method (separate from
+        (#34, #41, #42) override this.  Provided as a queryable method (separate from
         the per-step label) so the harness can ask about any step without
         re-running the stream.
         """

@@ -1,13 +1,13 @@
 """Task registry (issue #32): pluggable tasks selected by config, not imports.
 
 Concrete tasks register themselves with the :func:`register_task` decorator;
-the harness builds a task from a :class:`~features.tasks.config.TaskConfig`
+the harness builds a task from a :class:`~halo.config.schema.TaskConfig`
 via :func:`build_task`.  The pipeline therefore never hard-imports a concrete
 task class.
 
 Example
 -------
->>> from features.tasks.config import TaskConfig
+>>> from halo.config.schema import TaskConfig
 >>> task = build_task(TaskConfig(type="random_noise", n_input_dim=64,
 ...                              encoder_hint="raw"))
 >>> task.reset(seed=0)
@@ -17,14 +17,14 @@ Example
 from __future__ import annotations
 
 import logging
-from typing import Callable, TypeVar
+from typing import TypeVar
 
-from features.tasks.base import Task
-from features.tasks.config import TaskConfig
+from halo.config.schema import TaskConfig
+from halo.tasks.base import Task
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["register_task", "build_task", "get_task_class", "available_tasks"]
+__all__ = ["available_tasks", "build_task", "get_task_class", "register_task"]
 
 # Maps registry key -> concrete Task subclass.
 _REGISTRY: dict[str, type[Task]] = {}
@@ -42,9 +42,7 @@ def register_task(cls: type[T]) -> type[T]:
     """
     key = cls.name
     if not key:
-        raise ValueError(
-            f"{cls.__name__} must set a non-empty class attribute `name` to register"
-        )
+        raise ValueError(f"{cls.__name__} must set a non-empty class attribute `name` to register")
     if key in _REGISTRY and _REGISTRY[key] is not cls:
         raise ValueError(f"task name {key!r} already registered to {_REGISTRY[key].__name__}")
     _REGISTRY[key] = cls
@@ -63,9 +61,7 @@ def get_task_class(name: str) -> type[Task]:
     try:
         return _REGISTRY[name]
     except KeyError:
-        raise KeyError(
-            f"unknown task type {name!r}; registered: {sorted(_REGISTRY)}"
-        ) from None
+        raise KeyError(f"unknown task type {name!r}; registered: {sorted(_REGISTRY)}") from None
 
 
 def available_tasks() -> list[str]:
@@ -91,6 +87,11 @@ def build_task(config: TaskConfig) -> Task:
     """
     cls = get_task_class(config.type)
     task = cls(config)
+    if config.encoder_hint is not None and config.encoder_hint != task.encoder_hint:
+        raise ValueError(
+            f"task {config.type!r} emits encoder_hint={task.encoder_hint!r}, "
+            f"but config.encoder_hint={config.encoder_hint!r}"
+        )
     task.reset(config.seed)
     logger.info("Built task %r (n_input_dim=%d)", config.type, config.n_input_dim)
     return task

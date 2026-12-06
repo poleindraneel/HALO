@@ -5,11 +5,11 @@ from __future__ import annotations
 import pytest
 
 # importing the package triggers registration of built-in tasks.
-import features.tasks  # noqa: F401
-from features.tasks.config import TaskConfig
-from features.tasks.context_switch import ContextSwitchTask
-from features.tasks.registry import build_task
+import halo.tasks  # noqa: F401
+from halo.config.schema import TaskConfig
 from halo.encoders.category import CategoryEncoder
+from halo.tasks.context_switch import ContextSwitchTask
+from halo.tasks.registry import build_task
 
 _C2 = [["A", "B", "C"], ["X", "Y", "Z"]]  # two disjoint 3-symbol contexts (union K=6)
 
@@ -121,8 +121,7 @@ def test_geometric_proportions_within_tolerance() -> None:
 # ---------------- Acceptance 4: empirical noise / jitter rates ----------------
 @pytest.mark.parametrize("p", [0.0, 0.15, 0.4])
 def test_symbol_noise_rate_within_tolerance(p: float) -> None:
-    task = _make(_C2, switch_policy="fixed", dwell=6, n_blocks=4,
-                 p_symbol_noise=p, seed=7)
+    task = _make(_C2, switch_policy="fixed", dwell=6, n_blocks=4, p_symbol_noise=p, seed=7)
     steps = _pull(task, 20000)  # cycles past the schedule; fresh noise each pass
     rate = sum(lbl.meta["noised"] for _, lbl in steps) / len(steps)
     assert abs(rate - p) < 0.02
@@ -130,8 +129,7 @@ def test_symbol_noise_rate_within_tolerance(p: float) -> None:
 
 @pytest.mark.parametrize("p", [0.0, 0.3, 0.7])
 def test_boundary_jitter_rate_within_tolerance(p: float) -> None:
-    task = _make(_C2, switch_policy="fixed", dwell=4, n_blocks=4000,
-                 p_boundary_jitter=p, seed=5)
+    task = _make(_C2, switch_policy="fixed", dwell=4, n_blocks=4000, p_boundary_jitter=p, seed=5)
     steps = _pull(task, task.total_steps)
     jittered = sum(lbl.meta["boundary_jitter"] for _, lbl in steps)
     rate = jittered / len(task.boundaries)
@@ -149,8 +147,7 @@ def test_zero_jitter_never_leaks() -> None:
 
 
 def test_noise_substitutes_to_different_symbol() -> None:
-    task = _make(_C2, switch_policy="fixed", dwell=6, n_blocks=6,
-                 p_symbol_noise=0.6, seed=3)
+    task = _make(_C2, switch_policy="fixed", dwell=6, n_blocks=6, p_symbol_noise=0.6, seed=3)
     for raw, lbl in _pull(task, task.total_steps):
         if lbl.meta["noised"]:
             assert raw != lbl.meta["clean_symbol"]
@@ -159,34 +156,48 @@ def test_noise_substitutes_to_different_symbol() -> None:
 def test_jitter_is_observation_only() -> None:
     # at a jittered step: obs == incoming context's clean symbol, but context_id/target stay clean.
     # p_boundary_jitter=1.0 -> every boundary jitters; p_symbol_noise=0 -> obs == observed_base.
-    task = _make(_C2, switch_policy="fixed", dwell=3, n_blocks=8,
-                 p_boundary_jitter=1.0, seed=1)
+    task = _make(_C2, switch_policy="fixed", dwell=3, n_blocks=8, p_boundary_jitter=1.0, seed=1)
     clean = task.clean_stream
     ctx = task.context_stream
     steps = _pull(task, task.total_steps)
     for b in task.boundaries:
-        raw, lbl = steps[b - 1]              # the jittered step is the outgoing block's last step
+        raw, lbl = steps[b - 1]  # the jittered step is the outgoing block's last step
         assert lbl.meta["boundary_jitter"] is True
-        assert raw == clean[b]               # incoming context's clean symbol leaked one step early
+        assert raw == clean[b]  # incoming context's clean symbol leaked one step early
         assert lbl.context_id == ctx[b - 1]  # context label unchanged (still outgoing)
         assert lbl.context_id != ctx[b]
-        assert lbl.target == clean[b]        # target stays the clean incoming symbol
+        assert lbl.target == clean[b]  # target stays the clean incoming symbol
 
 
 # ---------------- Determinism ----------------
 def test_same_seed_reproduces_stream() -> None:
-    a = _make(_C2, switch_policy="geometric", p_switch=0.3, n_blocks=30,
-              p_symbol_noise=0.3, p_boundary_jitter=0.5, seed=42)
-    b = _make(_C2, switch_policy="geometric", p_switch=0.3, n_blocks=30,
-              p_symbol_noise=0.3, p_boundary_jitter=0.5, seed=42)
+    a = _make(
+        _C2,
+        switch_policy="geometric",
+        p_switch=0.3,
+        n_blocks=30,
+        p_symbol_noise=0.3,
+        p_boundary_jitter=0.5,
+        seed=42,
+    )
+    b = _make(
+        _C2,
+        switch_policy="geometric",
+        p_switch=0.3,
+        n_blocks=30,
+        p_symbol_noise=0.3,
+        p_boundary_jitter=0.5,
+        seed=42,
+    )
     sa = [(r, l.target, l.context_id, l.meta["noised"]) for r, l in _pull(a, 100)]
     sb = [(r, l.target, l.context_id, l.meta["noised"]) for r, l in _pull(b, 100)]
     assert sa == sb
 
 
 def test_reset_rewinds_stream() -> None:
-    task = _make(_C2, switch_policy="geometric", p_switch=0.3, n_blocks=30,
-                 p_symbol_noise=0.4, seed=9)
+    task = _make(
+        _C2, switch_policy="geometric", p_switch=0.3, n_blocks=30, p_symbol_noise=0.4, seed=9
+    )
     first = [r for r, _ in _pull(task, 60)]
     task.reset(seed=9)
     second = [r for r, _ in _pull(task, 60)]
@@ -205,26 +216,28 @@ def test_different_seed_diverges() -> None:
 @pytest.mark.parametrize(
     "params, nid",
     [
-        ({}, 30),                                                      # missing contexts
-        ({"contexts": [["A", "B"]]}, 10),                              # <2 contexts
-        ({"contexts": [["A"], []]}, 5),                                # empty context
-        ({"contexts": [["A"], ["X", 1]]}, 10),                         # non-str entry
-        ({"contexts": [["A"], ["X", True]]}, 10),                      # bool entry
-        ({"contexts": [["A"], "XY"]}, 15),                             # string sub-seq
-        ({"contexts": "ABC"}, 15),                                     # string contexts
-        ({"contexts": _C2, "switch_policy": "rng"}, 30),               # bad policy
-        ({"contexts": _C2, "switch_policy": "fixed", "dwell": 0}, 30), # dwell < 1
-        ({"contexts": _C2, "p_switch": 0.0}, 30),                      # p_switch <= 0
-        ({"contexts": _C2, "p_switch": 1.5}, 30),                      # p_switch > 1
-        ({"contexts": _C2, "dwell_min": 9, "dwell_max": 3}, 30),       # max < min
-        ({"contexts": _C2, "n_blocks": 0}, 30),                        # n_blocks < 1
-        ({"contexts": _C2, "p_symbol_noise": 2.0}, 30),                # noise out of range
+        ({}, 30),  # missing contexts
+        ({"contexts": [["A", "B"]]}, 10),  # <2 contexts
+        ({"contexts": [["A"], []]}, 5),  # empty context
+        ({"contexts": [["A"], ["X", 1]]}, 10),  # non-str entry
+        ({"contexts": [["A"], ["X", True]]}, 10),  # bool entry
+        ({"contexts": [["A"], "XY"]}, 15),  # string sub-seq
+        ({"contexts": "ABC"}, 15),  # string contexts
+        ({"contexts": _C2, "switch_policy": "rng"}, 30),  # bad policy
+        ({"contexts": _C2, "switch_policy": "fixed", "dwell": 0}, 30),  # dwell < 1
+        ({"contexts": _C2, "p_switch": 0.0}, 30),  # p_switch <= 0
+        ({"contexts": _C2, "p_switch": 1.5}, 30),  # p_switch > 1
+        ({"contexts": _C2, "dwell_min": 9, "dwell_max": 3}, 30),  # max < min
+        ({"contexts": _C2, "n_blocks": 0}, 30),  # n_blocks < 1
+        ({"contexts": _C2, "p_symbol_noise": 2.0}, 30),  # noise out of range
         ({"contexts": _C2, "p_boundary_jitter": 0.3, "n_blocks": 1}, 30),  # jitter needs boundary
-        ({"contexts": _C2}, 7),                                        # n_input_dim % K != 0
+        ({"contexts": _C2, "w": 6}, 30),  # K*w > n_input_dim
+        ({"contexts": _C2, "w": 0}, 30),  # w < 1
     ],
 )
 def test_invalid_params_rejected(params, nid) -> None:
-    cfg = TaskConfig(type="context_switch", n_input_dim=nid,
-                     encoder_hint="category", seed=0, params=params)
+    cfg = TaskConfig(
+        type="context_switch", n_input_dim=nid, encoder_hint="category", seed=0, params=params
+    )
     with pytest.raises((ValueError, TypeError)):
         ContextSwitchTask(cfg)

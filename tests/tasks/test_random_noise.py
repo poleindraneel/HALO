@@ -5,8 +5,8 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from features.tasks.config import TaskConfig
-from features.tasks.random_noise import RandomNoiseTask
+from halo.config.schema import TaskConfig
+from halo.tasks.random_noise import RandomNoiseTask
 
 
 def _make_task(n_input_dim: int = 16) -> RandomNoiseTask:
@@ -58,9 +58,7 @@ def test_same_seed_reproduces_stream() -> None:
 
 def test_different_seed_diverges() -> None:
     a = _make_task()
-    b = RandomNoiseTask(
-        TaskConfig(type="random_noise", n_input_dim=16, encoder_hint="raw")
-    )
+    b = RandomNoiseTask(TaskConfig(type="random_noise", n_input_dim=16, encoder_hint="raw"))
     b.reset(seed=999)
     ra, _ = a.next_step()
     rb, _ = b.next_step()

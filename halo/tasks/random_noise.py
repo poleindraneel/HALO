@@ -6,16 +6,16 @@ vectors with **no learnable temporal structure**, so it is the canonical
 negative control: a correct HALO run on this task should see reliability
 collapse toward the floor (random noise has nothing for Temporal Memory to
 predict).  Its job is to prove the harness plumbing works end-to-end before
-the structured Phase-2 tasks (#2/#3/#4) arrive.
+the structured Phase-2 tasks (#33, #34, #41, #42) arrive.
 """
 
 from __future__ import annotations
 
 import numpy as np
 
-from features.tasks.base import EncoderHint, Task, TaskInput, TaskLabel
-from features.tasks.config import TaskConfig
-from features.tasks.registry import register_task
+from halo.config.schema import TaskConfig
+from halo.tasks.base import EncoderHint, Task, TaskInput, TaskLabel
+from halo.tasks.registry import register_task
 
 __all__ = ["RandomNoiseTask"]
 
@@ -35,7 +35,7 @@ class RandomNoiseTask(Task):
     name = "random_noise"
 
     def __init__(self, config: TaskConfig) -> None:
-        self._config = config
+        super().__init__(config)
         self._n_input_dim = config.n_input_dim
         self._step = 0
         # Set in reset(); typed as Optional so we can guard against use-before-reset.

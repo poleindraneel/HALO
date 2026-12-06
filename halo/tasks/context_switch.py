@@ -18,13 +18,14 @@ Two independent noise channels:
 encoder_hint="category"; the union alphabet across all contexts sizes the
 CategoryEncoder (n_input_dim = K * w, K = |union alphabet|).
 """
+
 from __future__ import annotations
 
 import numpy as np
 
-from features.tasks.base import EncoderHint, Task, TaskInput, TaskLabel
-from features.tasks.config import TaskConfig
-from features.tasks.registry import register_task
+from halo.config.schema import TaskConfig
+from halo.tasks.base import EncoderHint, Task, TaskInput, TaskLabel
+from halo.tasks.registry import register_task
 
 __all__ = ["ContextSwitchTask"]
 
@@ -64,9 +65,7 @@ def _build_union_alphabet(
             raise ValueError(f"context {c} must be non-empty")
         for s in symbols:
             if isinstance(s, bool) or not isinstance(s, str):
-                raise TypeError(
-                    f"context {c} entries must be strings, got {type(s).__name__}"
-                )
+                raise TypeError(f"context {c} entries must be strings, got {type(s).__name__}")
             if s not in seen:
                 seen.add(s)
                 union.append(s)
@@ -90,7 +89,7 @@ class ContextSwitchTask(Task):
 
     name = "context_switch"
 
-    def __init__(self, config: TaskConfig):
+    def __init__(self, config: TaskConfig) -> None:
         super().__init__(config)
         p = config.params
 
@@ -121,8 +120,7 @@ class ContextSwitchTask(Task):
             raise ValueError(f"params['dwell_min'] must be >=1, got {self._dwell_min}")
         if self._dwell_max < self._dwell_min:
             raise ValueError(
-                f"params['dwell_max']({self._dwell_max}) must be >= "
-                f"dwell_min({self._dwell_min})"
+                f"params['dwell_max']({self._dwell_max}) must be >= dwell_min({self._dwell_min})"
             )
 
         self._n_blocks: int = int(p.get("n_blocks", 8))
@@ -146,19 +144,17 @@ class ContextSwitchTask(Task):
         if self._p_boundary_jitter > 0.0 and self._n_blocks < 2:
             raise ValueError("p_boundary_jitter > 0 requires n_blocks >= 2 (needs a boundary)")
 
-        # --- encoder sizing: CategoryEncoder needs n = K * w, w >= 1 ---
+        # Active bits per symbol for the CategoryEncoder.  Set params['w'] to keep
+        # the input sparse; if omitted, w fills the width (n_input_dim // K).
         self._n_input_dim: int = config.n_input_dim
-        if self._n_input_dim % k != 0:
-            raise ValueError(
-                f"n_input_dim({self._n_input_dim}) must be a multiple of the union "
-                f"alphabet size K={k} (so w = n_input_dim // K is an integer)"
-            )
-        self._w: int = self._n_input_dim // k
+        self._w: int = int(p.get("w", self._n_input_dim // k))
         if self._w < 1:
+            raise ValueError(f"params['w'] must be >= 1, got {self._w}")
+        if k * self._w > self._n_input_dim:
             raise ValueError(
-                f"n_input_dim({self._n_input_dim}) too small for K={k}; needs w >= 1"
+                f"n_input_dim ({self._n_input_dim}) must be >= K*w = {k}*{self._w} "
+                f"= {k * self._w} (CategoryEncoder needs n >= K*w)"
             )
-
         # --- schedule state: built in reset() (needs the RNG) ---
         self._step: int = 0
         self._rng: np.random.Generator | None = None
@@ -271,8 +267,8 @@ class ContextSwitchTask(Task):
 
         label = TaskLabel(
             step=self._step,
-            target=self._targets[idx],          # clean next symbol (honest across switches)
-            context_id=self._context_of[idx],   # active latent context (scoring hook)
+            target=self._targets[idx],  # clean next symbol (honest across switches)
+            context_id=self._context_of[idx],  # active latent context (scoring hook)
             meta={
                 "noised": noised,
                 "boundary_jitter": self._jittered[idx],
