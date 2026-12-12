@@ -21,7 +21,7 @@ D-15 asked for a standalone check, outside HALO, of how the PV divisive operator
 7. **Calibration does not transfer across input statistics.** With θ calibrated on binary 8 % input, graded lognormal input of the same mean gives an almost empty assembly at the reference drive for every ε (0.03 columns at ε = 0). θ has to be calibrated on the input family the simulation actually uses.
 
 ## Recommendation for Q-08
-Use **ε_rel = 0.1** (window 0.05 to 0.15), stored in LaminarConfig as a fraction of the measured reference drive rather than as an absolute number.
+We can use **ε_rel = 0.1** (window 0.05 to 0.15), stored in LaminarConfig as a fraction of the measured reference drive rather than as an absolute number.
 
 Why this is the biologically defensible choice: the normalisation model has a semi-saturation constant σ that sets how responses saturate with driving input, and it predicts suppression by a stimulus that does not drive the neuron (cross-orientation suppression), whose suppressive term grows with mask contrast while the drive does not ([Carandini & Heeger 2011](https://doi.org/10.1038/nrn3136)). In this operator ε plays the role of σ. ε = 0 removes the dependence on input strength, and large ε removes the suppression by pooled drive; only the small-ε window reproduces both. The value inside the window is set by the model's own behaviour, not taken from a measured σ, because the drive here has arbitrary units and the model uses exponent 1 where V1 fits average about 2.
 
