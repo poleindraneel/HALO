@@ -7,7 +7,7 @@ Working record of the decisions taken during the thesis, why they were taken, an
 - Add a decision when something is settled, not when it is first discussed. Open items go in the Open Questions table until they are settled.
 - Never delete a decision. If one is reversed, add a new entry that supersedes it and mark the old one "Superseded by D-xx".
 - "Approved by" records who settled it: Subham, Pole, or both.
-- Last updated: 6 December 2026.
+- Last updated: 12 December 2026.
 
 ---
 
@@ -17,7 +17,7 @@ Working record of the decisions taken during the thesis, why they were taken, an
 |---|---|
 | Literature review (#50 to #53) | Done. Sent to Pole on #53, 18 Oct 2026. #51 still open on GitHub but his last comment is addressed. |
 | Task suite (#32, #33, #34) | PR #56 open against `main`, reviewer Pole, milestone Phase 3. Waiting for review. |
-| H1 / Simulation 1 encoding half (#43, #54, #47) | Decisions D-12 to D-14 taken. Next: feasibility study (D-15) before any HALO integration. |
+| H1 / Simulation 1 encoding half (#43, #54, #47) | Decisions D-12 to D-16 taken. Feasibility study done (D-15); ε regime set (D-16). Next: Pole's agreement on ε, then build on a branch off `main`. |
 | H1b timing (#55) | Deferred until H1a is done. |
 | H2, H3, H4 and Simulations 2 and 3 | Not started. Sim 1 design questions for H2 still open (see Section 4). |
 
@@ -114,6 +114,13 @@ Decision: Before building `LaminarConfig` or `LaminarCorticalUnit`, run a standa
 Why: A quick prototype (2048 columns, input density 1% to 40%, θ calibrated to 41 active at 8% density) showed the gate is likely to pass, since PV differs from k-WTA in every setting, but that the direction of the drive and assembly-size relationship depends on ε. With ε near 0 the assembly shrinks as drive rises; with larger ε it grows.
 Feeds: Methodology (parameter regime), Results (first result).
 
+**D-16. ε regime for the PV operator (settles Q-08).**
+Date: 12 Dec 2026. Approved by: Subham (Pole to confirm).
+Decision: ε is set to 0.1 times the mean drive at the reference input and is stored in `LaminarConfig` as this ratio, not as an absolute value. θ is calibrated on the encoder output that the simulation actually uses. H1a predicts that, for a fixed input pattern, assembly size grows with input strength and shrinks when non-specific input is added to the normalisation pool; under k-WTA it stays at k.
+Why: The feasibility study (D-15; 2048 columns, frozen random connections, 5 seeds) showed that the prototype's density sweep mixed input strength with the spread of drive across columns. With ε = 0 the operator ignores input strength: the assembly stays at about 41 columns from 0.03 to 5 times the reference drive, so it fails the gate on that axis. Above about 0.2 to 0.8 times the reference drive (depending on connection density), added background enlarges the assembly instead of suppressing it, so the operator no longer behaves as normalisation. Only ε up to about 0.15 keeps both signatures of the normalisation model (growth with input strength, suppression by pooled drive; Carandini and Heeger 2011) at connection probabilities 0.1, 0.25 and 0.5. At ε = 0.1 the gate passes: 0.3, 43 and 109 active columns at 0.25, 1 and 4 times the reference drive, and an empty assembly for most inputs below about 0.2 times.
+Caveat: θ is steep with frozen random connections (θ × 0.9 and θ × 1.1 give 174 and 7 columns at the reference), so the θ sweep in D-12 is ±10 %. θ calibrated on binary input does not transfer to graded input. Recalibrate θ and recheck the ε window in Simulation 2, once learning is on. The model uses exponent 1, where V1 fits average about 2.
+Feeds: Methodology (parameter regime), Results (first result).
+
 ---
 
 ## 3. Parked Ideas
@@ -137,7 +144,7 @@ These mostly concern H2 and the retrieval half of Simulation 1, and are to be se
 | Q-04 | The L5 retrieval cue is a full copy of the stored pattern. Should it be partial or degraded? | A full copy makes recall circular. |
 | Q-05 | There is no L2/3 to L2/3 recurrence, so activity cannot spread. Is recurrence in scope? | Needed for any pattern completion claim. |
 | Q-06 | No store-then-partial-cue task exists yet. Build it as a task in the suite, or as part of the Simulation 1 runner? | Retrieval cannot be tested without it. |
-| Q-08 | Which ε regime is biologically justified, and therefore does H1a predict that assembly size grows or shrinks with input drive? | The prototype shows the sign flips with ε, so the parameter would otherwise decide the result. Settle with the feasibility study (D-15). |
+| Q-08 | Which ε regime is biologically justified, and therefore does H1a predict that assembly size grows or shrinks with input drive? | The prototype shows the sign flips with ε, so the parameter would otherwise decide the result. Settle with the feasibility study (D-15) Settled by D-16 (12 Dec 2026). |
 | Q-07 | #47 cites `h1_encoding_gap_analysis.md` and `Layered_Encoding_Retrieval_Hypothesis_and_Simulation_Plan.md`, which are not in the repo. Ask Pole for them or drop the references. | Missing references in the issue. |
 
 ---
@@ -150,6 +157,8 @@ These mostly concern H2 and the retrieval half of Simulation 1, and are to be se
 | 6 Dec 2026 | Code on the thesis branch reviewed; task suite moved into `halo/tasks`, TaskConfig and loader wiring added, explicit `w` added. 316 tests pass. PR #56 opened. |
 | 6 Dec 2026 | H1a decisions D-12 to D-14 taken. This log started. |
 | 6 Dec 2026 | Quick PV versus k-WTA prototype run; found the ε dependence (Q-08). Decided on a feasibility study first (D-15). |
+| 6 Dec 2026 | Feasibility study (D-15) run outside HALO: k-WTA against PV over six ε values, four input manipulations, five seeds and three connection probabilities. Gate passes at small ε. |
+| 12 Dec 2026 | D-16 recorded and Q-08 settled. Feasibility script, figures and report committed under `h1a-feasibility/`. |
 
 ---
 
@@ -161,9 +170,9 @@ Where each decision ends up in the thesis, so nothing is lost when the chapters 
 |---|---|
 | Introduction | D-03 |
 | Methodology: model description | D-04, D-14 |
-| Methodology: simulation conditions and controls | D-01, D-06, D-12, D-13, D-15 |
+| Methodology: simulation conditions and controls | D-01, D-06, D-12, D-13, D-15, D-16 |
 | Methodology: hypotheses and tests | D-02, D-05 |
 | Methodology: input encoding | D-10 |
 | Implementation | D-07, D-08, D-09, D-11 |
-| Results | D-06, D-12, D-13, D-14 |
+| Results | D-06, D-12, D-13, D-14, D-16 |
 | Discussion | D-01, D-03 |
