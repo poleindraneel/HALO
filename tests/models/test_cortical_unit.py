@@ -153,7 +153,28 @@ def test_boost_factors_init_to_one() -> None:
     unit = _unit()
     np.testing.assert_array_equal(unit._boost_factors, np.ones(unit._config.n_columns))
 
+def test_compute_drive_leaves_unit_state_unchanged() -> None:
+    """_compute_drive() is repeatable, and encode() is drive followed by inhibition."""
+    unit = _unit()
+    unit.encode(_random_input(seed=0))  # non-trivial duty cycles and cached input
+    inp = _random_input(seed=1)
 
+    step_before = unit._step
+    last_input_before = unit._last_input.copy()
+    overlap_dc_before = unit._overlap_duty_cycles.copy()
+    active_dc_before = unit._active_duty_cycles.copy()
+
+    drive_1, _, _ = unit._compute_drive(inp)
+    drive_2, _, _ = unit._compute_drive(inp)
+    mask = unit._inhibit(drive_1)
+
+    np.testing.assert_array_equal(drive_1, drive_2)
+    assert unit._step == step_before
+    np.testing.assert_array_equal(unit._last_input, last_input_before)
+    np.testing.assert_array_equal(unit._overlap_duty_cycles, overlap_dc_before)
+    np.testing.assert_array_equal(unit._active_duty_cycles, active_dc_before)
+
+    np.testing.assert_array_equal(unit.encode(inp).bits, mask)
 # ---------------------------------------------------------------------------
 # encode() — lateral_bias behaviour
 # ---------------------------------------------------------------------------
