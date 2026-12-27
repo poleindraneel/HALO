@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from halo.config.schema import CorticalConfig
+from halo.config.schema import CorticalConfig, LaminarConfig
 from halo.config.loader import load_config
 
 
@@ -339,3 +339,53 @@ def test_baseline_yaml_loads_with_encoder(tmp_path: pytest.TempPathFactory) -> N
     assert cfg.encoder.n == cfg.n_input_dim
     assert cfg.encoder.w == 21
 
+# ---------------------------------------------------------------------------
+# Laminar config tests
+# ---------------------------------------------------------------------------
+
+def test_laminar_config_defaults_to_kwta() -> None:
+    cfg = LaminarConfig()
+    assert cfg.inhibition == "kwta"
+    assert cfg.pv_lambda == 1.0
+    assert cfg.pv_epsilon_ratio == 0.1
+
+
+def test_laminar_config_pv_valid() -> None:
+    assert LaminarConfig(inhibition="pv").inhibition == "pv"
+
+
+def test_laminar_config_unknown_inhibition_raises() -> None:
+    with pytest.raises(ValueError, match="inhibition"):
+        LaminarConfig(inhibition="sst")
+
+
+@pytest.mark.parametrize("ratio", [0.0, -0.1])
+def test_laminar_config_epsilon_ratio_not_positive_raises(ratio: float) -> None:
+    with pytest.raises(ValueError, match="pv_epsilon_ratio"):
+        LaminarConfig(inhibition="pv", pv_epsilon_ratio=ratio)
+
+
+def test_laminar_config_lambda_zero_raises() -> None:
+    with pytest.raises(ValueError, match="pv_lambda"):
+        LaminarConfig(inhibition="pv", pv_lambda=0.0)
+
+
+def test_halo_config_laminar_defaults_to_kwta() -> None:
+    cfg = HALOConfig(**_halo_config_kwargs())
+    assert cfg.laminar.inhibition == "kwta"
+    
+def test_loader_without_laminar_block_defaults_to_kwta() -> None:
+    cfg = load_config(Path("configs/baseline.yaml"))
+    assert cfg.laminar == LaminarConfig()
+
+
+def test_loader_reads_laminar_block(tmp_path: Path) -> None:
+    baseline = Path("configs/baseline.yaml").read_text(encoding="utf-8")
+    block = "\nlaminar:\n  inhibition: pv\n  pv_epsilon_ratio: 0.05\n"
+    path = tmp_path / "laminar.yaml"
+    path.write_text(baseline + block, encoding="utf-8")
+
+    cfg = load_config(path)
+    assert cfg.laminar.inhibition == "pv"
+    assert cfg.laminar.pv_epsilon_ratio == 0.05
+    assert cfg.laminar.pv_lambda == 1.0  # not in the block, so the default applies
