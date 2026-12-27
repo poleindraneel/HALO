@@ -17,7 +17,7 @@ Working record of the decisions taken during the thesis, why they were taken, an
 |---|---|
 | Literature review (#50 to #53) | Done. Sent to Pole on #53, 18 Oct 2026. #51 still open on GitHub but his last comment is addressed. |
 | Task suite (#32, #33, #34) | PR #56 open against `main`, reviewer Pole, milestone Phase 3. Waiting for review. |
-| H1 / Simulation 1 encoding half (#43, #54, #47) | Decisions D-12 to D-16 taken. Feasibility study done (D-15); ε regime set (D-16). Next: Pole's agreement on ε, then build on a branch off `main`. |
+| H1 / Simulation 1 encoding half (#43, #54, #47) | Decisions D-12 to D-16 taken. Feasibility study done (D-15); ε regime set (D-16). Codebase walkthrough done (27 Dec 2026). Next: Pole's agreement on ε, then build on `subham/thesis-code` (D-17). |
 | H1b timing (#55) | Deferred until H1a is done. |
 | H2, H3, H4 and Simulations 2 and 3 | Not started. Sim 1 design questions for H2 still open (see Section 4). |
 
@@ -85,11 +85,18 @@ Date: 6 Dec 2026. Approved by: Subham.
 Decision: H1a runs on synthetic drive sweeps, so it starts on its own branch off `main` and does not wait for PR #56.
 Feeds: Implementation.
 
+**D-17. One code branch for all thesis code, with a PR at each milestone.**
+Date: 27 Dec 2026. Approved by: Subham (merge method to be observed, Q-09).
+Decision: All thesis code is built on one branch, `subham/thesis-code`, made off `main`. A PR to `main` is opened at each milestone, starting with H1a, rather than one PR at the end. After each merge the branch is resynced with `main`: by merging `main` in if PRs are merged with merge commits, or by recreating the branch from `main` if they are squash-merged. Refines D-07 and D-11.
+Why: Later work (H2, Simulation 2) builds on H1a, so one branch avoids waiting for each merge, while milestone PRs keep every review small. H1a does not need PR #56 (D-11); the only overlap is `schema.py` and `loader.py`, a small conflict to resolve once #56 merges.
+Feeds: Implementation (software process).
+
 ### H1a and the k-WTA gate
 
 **D-12. Calibration: match k-WTA at one reference drive.**
 Date: 6 Dec 2026. Approved by: Subham.
-Decision: λ is fixed at 1, since it rescales every `r_i` equally and only trades off against θ. θ is calibrated so that at a reference input strength (median drive) the PV operator gives the same assembly size as k-WTA: 2% of 2048 columns, about 41 active. ε is treated as the weak-input parameter that sets where the assembly goes empty, and is reported rather than tuned away. A small sweep of θ around the calibrated value is reported to show the result does not depend on one setting.
+Revised: 27 Dec 2026 (reference assembly size corrected from about 41 to 40).
+Decision: λ is fixed at 1, since it rescales every `r_i` equally and only trades off against θ. θ is calibrated so that at a reference input strength (median drive) the PV operator gives the same assembly size as k-WTA: 2% of 2048 columns, which HALO computes as int(0.02 × 2048) = 40 active. The feasibility study (D-15, D-16) used 41; see the work log entry of 27 Dec 2026. ε is treated as the weak-input parameter that sets where the assembly goes empty, and is reported rather than tuned away. A small sweep of θ around the calibrated value is reported to show the result does not depend on one setting.
 Why: Both arms start from the same operating point, so any difference as drive changes comes from the selection rule.
 Caveat: The match is exact only at the reference drive. State this in the Methodology chapter.
 Feeds: Methodology (parameter calibration), Results (sensitivity).
@@ -144,7 +151,8 @@ These mostly concern H2 and the retrieval half of Simulation 1, and are to be se
 | Q-04 | The L5 retrieval cue is a full copy of the stored pattern. Should it be partial or degraded? | A full copy makes recall circular. |
 | Q-05 | There is no L2/3 to L2/3 recurrence, so activity cannot spread. Is recurrence in scope? | Needed for any pattern completion claim. |
 | Q-06 | No store-then-partial-cue task exists yet. Build it as a task in the suite, or as part of the Simulation 1 runner? | Retrieval cannot be tested without it. |
-| Q-08 | Which ε regime is biologically justified, and therefore does H1a predict that assembly size grows or shrinks with input drive? | The prototype shows the sign flips with ε, so the parameter would otherwise decide the result. Settle with the feasibility study (D-15) Settled by D-16 (12 Dec 2026). |
+| Q-08 | Which ε regime is biologically justified, and therefore does H1a predict that assembly size grows or shrinks with input drive? | The prototype shows the sign flips with ε, so the parameter would otherwise decide the result. Settle with the feasibility study (D-15). Settled by D-16 (12 Dec 2026). |
+| Q-09 | Does Pole merge PRs with merge commits or squash them? | Decides how `subham/thesis-code` is resynced after each merge (D-17). Observe when #56 is merged. |
 | Q-07 | #47 cites `h1_encoding_gap_analysis.md` and `Layered_Encoding_Retrieval_Hypothesis_and_Simulation_Plan.md`, which are not in the repo. Ask Pole for them or drop the references. | Missing references in the issue. |
 
 ---
@@ -159,6 +167,8 @@ These mostly concern H2 and the retrieval half of Simulation 1, and are to be se
 | 6 Dec 2026 | Quick PV versus k-WTA prototype run; found the ε dependence (Q-08). Decided on a feasibility study first (D-15). |
 | 6 Dec 2026 | Feasibility study (D-15) run outside HALO: k-WTA against PV over six ε values, four input manipulations, five seeds and three connection probabilities. Gate passes at small ε. |
 | 12 Dec 2026 | D-16 recorded and Q-08 settled. Feasibility script, figures and report committed under `h1a-feasibility/`. |
+| 19–27 Dec 2026 | Walkthrough of the code path H1a touches: config and loader, encoder, `CorticalUnit.encode()`, pipeline wiring. Findings: HALO's k-WTA activates int(0.02 × 2048) = 40 columns, while the feasibility script hard-codes K = 41; `encode()` binarises its input (line 140) and every encoding has exactly w active bits, so input strength has to enter as a graded gain in L4Pool; k-WTA is hard-coded at step 6 of `encode()` (line 172), which is where the PV operator plugs in. D-12 corrected to 40. |
+| 27 Dec 2026 | D-17 recorded: one code branch with a PR per milestone. Q-09 opened. |
 
 ---
 
