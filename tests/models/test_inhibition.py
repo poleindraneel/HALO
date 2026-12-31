@@ -3,7 +3,7 @@
 from __future__ import annotations
 import numpy as np
 import pytest
-from halo.models.inhibition import pv_inhibition
+from halo.models.inhibition import calibrate_pv, pv_inhibition
 
 DRIVE = np.array([0.0, 1.0, 3.0, 4.0])  # mean = 2
 
@@ -42,3 +42,28 @@ def test_pv_zero_drive_activates_nothing(epsilon: float) -> None:
     mask, response = pv_inhibition(np.zeros(4), epsilon=epsilon, theta=1.0)
     assert mask.sum() == 0
     np.testing.assert_array_equal(response, np.zeros(4))
+
+
+def test_calibrate_pv_matches_hand_calculation() -> None:
+    epsilon, theta = calibrate_pv(DRIVE[np.newaxis, :], k=2, epsilon_ratio=0.1)
+    assert epsilon == pytest.approx(0.2)  # 0.1 * mean of 2
+    assert theta == pytest.approx(2.0 / 2.2)  # halfway between 1 / 2.2 and 3 / 2.2
+
+
+def test_calibrate_pv_matches_k_on_average_not_per_input() -> None:
+    drives = np.array([[0.0, 4.0, 4.0, 4.0], [0.0, 0.0, 0.0, 4.0]])
+    epsilon, theta = calibrate_pv(drives, k=2, epsilon_ratio=0.1)
+    sizes = [pv_inhibition(d, epsilon=epsilon, theta=theta)[0].sum() for d in drives]
+    assert sizes == [3, 1]
+
+
+def test_calibrate_pv_ratio_keeps_theta_when_drive_scale_changes() -> None:
+    epsilon, theta = calibrate_pv(DRIVE[np.newaxis, :], k=2, epsilon_ratio=0.1)
+    epsilon_x5, theta_x5 = calibrate_pv(5 * DRIVE[np.newaxis, :], k=2, epsilon_ratio=0.1)
+    assert epsilon_x5 == pytest.approx(5 * epsilon)
+    assert theta_x5 == pytest.approx(theta)
+
+
+def test_calibrate_pv_without_spread_raises() -> None:
+    with pytest.raises(ValueError, match="cannot calibrate theta"):
+        calibrate_pv(np.ones((2, 4)), k=2, epsilon_ratio=0.1)
