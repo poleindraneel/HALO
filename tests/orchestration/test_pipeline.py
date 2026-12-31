@@ -12,11 +12,12 @@ These tests verify:
 from __future__ import annotations
 
 import numpy as np
-
+import pytest
 from halo.config.schema import (
     CorticalConfig,
     HALOConfig,
     HeterarchicalConfig,
+    LaminarConfig,
     ThalamicConfig,
     TRNConfig,
     ReliabilityConfig,
@@ -311,3 +312,11 @@ def test_per_unit_dopamine_uses_prediction_accuracy_not_shared_signal() -> None:
     assert diverged, (
         "Reliability scores never diverged across units — dopamine may still be shared"
     )
+# ---------------------------------------------------------------------------
+# Laminar config
+# ---------------------------------------------------------------------------
+
+def test_pipeline_passes_laminar_config_to_units() -> None:
+    pipeline = HALOPipeline(_pipeline_config(laminar=LaminarConfig(inhibition="pv")))
+    with pytest.raises(RuntimeError, match="not calibrated"):
+        pipeline.step(_random_input())

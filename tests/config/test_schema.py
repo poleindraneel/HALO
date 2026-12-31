@@ -389,3 +389,10 @@ def test_loader_reads_laminar_block(tmp_path: Path) -> None:
     assert cfg.laminar.inhibition == "pv"
     assert cfg.laminar.pv_epsilon_ratio == 0.05
     assert cfg.laminar.pv_lambda == 1.0  # not in the block, so the default applies
+
+def test_laminar_yaml_differs_from_baseline_only_in_inhibition() -> None:
+    baseline = load_config(Path("configs/baseline.yaml"))
+    laminar = load_config(Path("configs/laminar.yaml"))
+    assert laminar.laminar == LaminarConfig(inhibition="pv")
+    laminar.laminar = baseline.laminar
+    assert laminar == baseline

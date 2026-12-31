@@ -60,6 +60,7 @@ class HALOPipeline:
                 config=config.cortical,
                 rng=np.random.default_rng(rng.integers(2**31)),
                 input_dim=config.n_input_dim,
+                laminar=config.laminar,
             )
             for uid in self._unit_ids
         ]
