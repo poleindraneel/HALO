@@ -28,9 +28,10 @@ import logging
 
 import numpy as np
 
-from halo.config.schema import CorticalConfig
+from halo.config.schema import CorticalConfig, LaminarConfig
 from halo.core.base import CorticalUnitBase
 from halo.core.sdr import SDR
+from halo.models.inhibition import calibrate_pv, pv_inhibition
 
 logger = logging.getLogger(__name__)
 
@@ -65,9 +66,11 @@ class CorticalUnit(CorticalUnitBase):
         config: CorticalConfig,
         rng: np.random.Generator,
         input_dim: int,
+        laminar: LaminarConfig | None = None,
     ) -> None:
         self._unit_id = unit_id
         self._config = config
+        self._laminar = laminar if laminar is not None else LaminarConfig()
         self._rng = rng
         self._input_dim = input_dim
         self._step: int = 0
@@ -107,7 +110,27 @@ class CorticalUnit(CorticalUnitBase):
         - Values in (0, 1) reflect partial prediction (mixed predicted + bursting columns)
         """
         return self._last_prediction_accuracy
+    @property
+    def last_response(self) -> np.ndarray | None:
+        """Graded PV response ``r_i`` of the last :meth:`encode` call.
 
+        None under k-WTA, which has no graded response, and before the first call.
+        """
+        return self._last_response
+
+    def calibrate_inhibition(self, reference_inputs: np.ndarray) -> None:
+        """Set the PV epsilon and theta once, from inputs of shape ``(n_inputs, input_dim)``.
+
+        Call it before :meth:`encode` when ``inhibition`` is ``"pv"``, and keep the
+        result fixed afterwards.  :meth:`reset` clears it, because the connections change.
+        """
+        drives = np.array([self._compute_drive(x)[0] for x in reference_inputs])
+        self._pv_epsilon, self._pv_theta = calibrate_pv(
+            drives,
+            self._k,
+            epsilon_ratio=self._laminar.pv_epsilon_ratio,
+            pv_lambda=self._laminar.pv_lambda,
+        )
     def encode(self, input_data: np.ndarray, *, lateral_bias: np.ndarray | None = None) -> SDR:
         """Compute overlap scores and return the winner-take-all SDR.
 
@@ -411,6 +434,11 @@ class CorticalUnit(CorticalUnitBase):
         # Cache last input for learn()
         self._last_input: np.ndarray | None = None
 
+        # PV inhibition — set by calibrate_inhibition()
+        self._pv_epsilon: float | None = None
+        self._pv_theta: float | None = None
+        self._last_response: np.ndarray | None = None
+
         # ------------------------------------------------------------------
         # Temporal memory state
         # Each cell is addressed by flat index: col * cells_per_column + cell_in_col
@@ -568,9 +596,23 @@ class CorticalUnit(CorticalUnitBase):
             eligible: np.ndarray=overlaps_thresholded>0
             drive = drive + lateral_bias*eligible
         return drive,overlaps_thresholded,input_bool
+    
     def _inhibit(self, drive: np.ndarray) -> np.ndarray:
         """Step 6 of :meth:`encode`: boolean mask of the columns that stay active."""
-        return self._winner_take_all(drive, self._k)
+        if self._laminar.inhibition == "kwta":
+            return self._winner_take_all(drive, self._k)
+
+        if self._pv_epsilon is None or self._pv_theta is None:
+            raise RuntimeError(
+                "PV inhibition is not calibrated: call calibrate_inhibition() first"
+            )
+        mask, self._last_response = pv_inhibition(
+            drive,
+            epsilon=self._pv_epsilon,
+            theta=self._pv_theta,
+            pv_lambda=self._laminar.pv_lambda,
+        )
+        return mask
 
     
     # ------------------------------------------------------------------

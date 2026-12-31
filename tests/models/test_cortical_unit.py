@@ -5,7 +5,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
-from halo.config.schema import CorticalConfig
+from halo.config.schema import CorticalConfig, LaminarConfig
 from halo.models.cortical_unit import CorticalUnit
 
 
@@ -606,3 +606,55 @@ def test_tm_sequence_untrained_unit_bursts() -> None:
             f"Expected column {col} to burst on an untrained unit, "
             f"but only {len(active_in_col)}/{n_cpc} cells active."
         )
+# ---------------------------------------------------------------------------
+# PV inhibition
+# ---------------------------------------------------------------------------
+
+def _pv_unit() -> CorticalUnit:
+    return CorticalUnit(
+        unit_id="pv",
+        config=_config(),
+        rng=np.random.default_rng(42),
+        input_dim=64,
+        laminar=LaminarConfig(inhibition="pv"),
+    )
+
+
+def _reference_inputs() -> np.ndarray:
+    return np.array([_random_input(seed=s) for s in range(20)])
+
+
+def test_kwta_unit_has_no_graded_response() -> None:
+    unit = _unit()
+    unit.encode(_random_input())
+    assert unit.last_response is None
+
+
+def test_pv_unit_without_calibration_raises() -> None:
+    with pytest.raises(RuntimeError, match="not calibrated"):
+        _pv_unit().encode(_random_input())
+
+
+def test_pv_unit_active_columns_match_graded_response() -> None:
+    unit = _pv_unit()
+    unit.calibrate_inhibition(_reference_inputs())
+    sdr = unit.encode(_random_input(seed=0))
+    assert unit.last_response is not None
+    np.testing.assert_array_equal(sdr.bits, unit.last_response > unit._pv_theta)
+
+
+def test_pv_unit_zero_input_is_silent_but_kwta_is_not() -> None:
+    pv_unit = _pv_unit()
+    pv_unit.calibrate_inhibition(_reference_inputs())
+    kwta_unit = _unit()
+    silence = np.zeros(64)
+    assert pv_unit.encode(silence).bits.sum() == 0
+    assert kwta_unit.encode(silence).bits.sum() == kwta_unit._k
+
+
+def test_reset_clears_pv_calibration() -> None:
+    unit = _pv_unit()
+    unit.calibrate_inhibition(_reference_inputs())
+    unit.reset()
+    with pytest.raises(RuntimeError, match="not calibrated"):
+        unit.encode(_random_input())
