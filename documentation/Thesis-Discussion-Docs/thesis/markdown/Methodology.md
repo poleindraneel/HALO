@@ -108,3 +108,39 @@ Table 5.1 compares this with the other two rules. A fixed threshold does not rea
 | kWTA | No change | No change |
 | Fixed threshold | Grows | Grows |
 | PV operator | Grows, with a limit | Shrinks until empty |
+
+## 5.6 Parameters
+
+With $\lambda = 1$, the PV operator has two parameters left to set. The constant $\varepsilon$ was chosen in a pilot study, and the firing threshold $\theta$ is calibrated so that PV inhibition and kWTA start from the same assembly size.
+
+### 5.6.1 The Choice of ε
+
+The value of $\varepsilon$ is given relative to the mean drive of the reference inputs, $\varepsilon = \rho\,\bar{d}_{\mathrm{ref}}$, so that it does not depend on the units of drive. The ratio $\rho$ has to meet two requirements. The assembly must grow with the gain, which rules out $\rho = 0$ (Section 5.4.3), and it must shrink with the background, which requires $\theta\lambda > 1$ (Section 5.5.2).
+
+The second requirement sets an upper limit. In the reference condition, the calibrated threshold on the drive, $\theta(\varepsilon + \lambda\bar{d}_{\mathrm{ref}})$, lies at the drive $d_c$ that separates the *k* most strongly driven minicolumns from the rest. With $\lambda = 1$, the requirement $\theta\lambda > 1$ then becomes
+
+$$\rho < \frac{d_c}{\bar{d}_{\mathrm{ref}}} - 1. \tag{5.9}$$
+
+The limit is higher when the strongest drives lie further above the mean.
+
+The pilot study was conducted before the operator was added to HALO. It used 2048 minicolumns, 1024 input bits, connection probabilities of 0.1, 0.25 and 0.5, and five random seeds. For every ratio, $\theta$ was calibrated again, to an assembly of 41 minicolumns. Background began to enlarge the assembly at a ratio between 0.58 and 0.80, between 0.30 and 0.42, and between 0.16 and 0.22, respectively. Denser connections lower the limit, because they make the drives more alike relative to their mean. The ratio $\rho = 0.1$ lies below the limit at all three densities and is used throughout this thesis. It is an initial model parameter and not a measured biological constant.
+
+### 5.6.2 Calibration of θ
+
+The calibration is done once for each random seed, on 50 reference inputs that encode evenly spaced numbers from the lower part of the encoder range. Their mean drive gives $\varepsilon$. The threshold $\theta$ is then chosen so that the number of active minicolumns, averaged over the 50 inputs, is as close as possible to $k = 40$. The average is used because overlaps are integers. Many minicolumns have the same response, and a small change in $\theta$ adds or removes all of them at once, so a single input rarely gives exactly 40.
+
+After the calibration, $\varepsilon$ and $\theta$ stay fixed, except in the test that varies $\theta$ on purpose (Section 5.7). The fixed-threshold control is calibrated in the same way on the same inputs, with $\lambda = 0$. All three rules therefore start from about the same assembly size, and any later difference comes from how each rule reacts to a change in the drive. The match holds on average and only in the reference condition. Table 5.2 lists the values used.
+
+**Table 5.2.** Parameters of the reference model. Calibrated values are given as the lowest and highest of 10 random seeds.
+
+| **Parameter** | **Symbol** | **Value** |
+|---|---|---|
+| Minicolumns | *N* | 2048 |
+| Input bits | *M* | 256, of which 21 active |
+| Potential pool | | 50 % of the input bits |
+| Permanence needed for a connection | | 0.5 |
+| Assembly size under kWTA | *k* | 40 |
+| PV strength | $\lambda$ | 1 |
+| Ratio of $\varepsilon$ to the mean reference drive | $\rho$ | 0.1 |
+| Constant of the PV operator | $\varepsilon$ | 0.52 to 0.53 (calibrated) |
+| Firing threshold | $\theta$ | 1.57 to 1.72 (calibrated) |
