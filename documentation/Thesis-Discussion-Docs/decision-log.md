@@ -141,6 +141,7 @@ Feeds: Methodology (model description).
 Date: 1 Jan 2027. Approved by: Subham (Pole to review).
 Decision: PV divisive inhibition behaves differently from k-WTA, so work continues to H2. Over 10 seeds, PV activates on average 0, 2.1, 41.5 and 88.6 columns at 0.1, 0.25, 1 and 4 times the reference input strength, and 41.5, 9.5 and 0 columns with added background of 0, 2 and 10 overlap units. k-WTA stays at 40 in every test.
 Why: Both criteria of D-06 are met: assembly size varies with the input, and an empty assembly is reachable.
+Control: Added after PR #57 was opened, because any fixed threshold also responds to input strength, so the results above do not show that the normalisation is responsible. (1) A fixed threshold without PV, matched to k on the same reference inputs, gives 0, 40, 1301 and 1903 columns at 0.5, 1, 2 and 4 times the reference, where PV gives 25, 42, 82 and 89. Added background raises it to all 2048 columns, while PV falls to 0. (2) With ε and θ fixed, PV strength λ = 0, 0.5, 1, 1.5 and 2 gives 2043, 1080, 42, 0.1 and 0 columns. PV therefore sets the assembly size, and λ = 1 lies between flooding and full suppression, which answers the operating-regime check in #47.
 Caveat: (1) Above the reference, growth is limited, because ε becomes negligible and `r_i` can rise by at most 10 %. With 21 active input bits, 3 of 10 seeds barely grow (38 to 43 columns at 4 times). A check with 512 and 1024 input bits, added after seeing this, shows growth of at least 2 times in all seeds. (2) θ × 0.9 and θ × 1.1 give 108 and 18 columns at the reference. (3) PV does not reject noise with untrained connections: random input of equal density activates 41 columns, and sparser noise activates more (167 at 5 bits). Repeat with learning on in Simulation 2.
 Feeds: Results (first result), Discussion (limitations).
 
@@ -186,7 +187,7 @@ These mostly concern H2 and the retrieval half of Simulation 1, and are to be se
 | 12 Dec 2026 | D-16 recorded and Q-08 settled. Feasibility script, figures and report committed under `h1a-feasibility/`. |
 | 19–27 Dec 2026 | Walkthrough of the code path H1a touches: config and loader, encoder, `CorticalUnit.encode()`, pipeline wiring. Findings: HALO's k-WTA activates int(0.02 × 2048) = 40 columns, while the feasibility script hard-codes K = 41; `encode()` binarises its input (line 140) and every encoding has exactly w active bits, so input strength has to enter as a graded gain in L4Pool; k-WTA is hard-coded at step 6 of `encode()` (line 172), which is where the PV operator plugs in. D-12 corrected to 40. |
 | 27 Dec 2026 | D-17 recorded: one code branch with a PR per milestone. Q-09 opened. |
-| 27 Dec 2026 to 1 Jan 2027 | H1a built on `subham/thesis-code`: `encode()` split, `LaminarConfig`, PV operator, L4 relay, θ calibration, config switch. 255 tests pass, k-WTA behaviour unchanged. Gate run over 10 seeds and passed (D-19). Results posted on #54, PR #57 opened. |
+| 27 Dec 2026 to 1 Jan 2027 | H1a built on `subham/thesis-code`: `encode()` split, `LaminarConfig`, PV operator, L4 relay, θ calibration, config switch. 255 tests pass, k-WTA behaviour unchanged. Gate run over 10 seeds and passed (D-19). Results posted on #54, PR #57 opened. Threshold-only control and PV strength sweep added to the gate afterwards (D-19). |
 
 ---
 
