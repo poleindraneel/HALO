@@ -44,7 +44,7 @@ def plot_control(rows: list[dict[str, str]]) -> None:
     panels = (
         ("gain", "(a) Gain", "Input strength (× reference)"),
         ("background", "(b) Background", "Added background (overlap units)"),
-        ("PV strength","(c) PV strength", "λ (× configured value)"),
+        ("PV strength", "(c) PV strength", "λ (× configured value)"),
     )
     fig, axes = plt.subplots(1, 3, figsize=(7.2, 2.8), sharey=True, layout="constrained")
     for ax, (test, title, xlabel) in zip(axes, panels):
