@@ -21,7 +21,7 @@ from halo.config.loader import load_config
 from halo.config.schema import HALOConfig, ScalarEncoderConfig
 from halo.encoders.scalar import ScalarEncoder
 from halo.models.cortical_unit import CorticalUnit
-from halo.models.inhibition import pv_inhibition
+from halo.models.inhibition import calibrate_pv, pv_inhibition
 from halo.models.l4 import l4_relay
 
 ROOT = Path(__file__).parent.parent
@@ -31,6 +31,7 @@ BACKGROUNDS = (0.0, 0.5, 1.0, 2.0, 5.0, 10.0)
 THETA_SCALES = (0.9, 1.1)
 NOISE_BITS = (1, 5, 10, 21, 40)
 INPUT_SIZES = ((512, 42), (1024, 84))  # (input bits, active bits), same density as 256 and 21
+PV_STRENGTHS = (0.0, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0)  # times the configured pv_lambda
 
 # One result: (test name, level, PV sizes per input, k-WTA sizes per input)
 Row = tuple[str, float, np.ndarray, np.ndarray]
@@ -57,7 +58,7 @@ def noise_inputs(rng: np.random.Generator, n_active: int, input_dim: int) -> np.
 
 
 def measure(
-    unit: CorticalUnit, drives: np.ndarray, theta_scale: float = 1.0
+    unit: CorticalUnit, drives: np.ndarray, theta_scale: float = 1.0, strength: float = 1.0
 ) -> tuple[np.ndarray, np.ndarray]:
     """Apply both rules to the same drives and count the active columns."""
     assert unit._pv_epsilon is not None and unit._pv_theta is not None
@@ -66,7 +67,7 @@ def measure(
             drive,
             epsilon=unit._pv_epsilon,
             theta=unit._pv_theta * theta_scale,
-            pv_lambda=unit._laminar.pv_lambda,
+            pv_lambda=unit._laminar.pv_lambda * strength,
         )[0].sum()
         for drive in drives
     ]
@@ -83,7 +84,8 @@ def run_seed(config: HALOConfig, seed: int) -> list[Row]:
         input_dim=config.n_input_dim,
         laminar=config.laminar,
     )
-    unit.calibrate_inhibition(encode_values(config, np.linspace(0.0, 0.45, 50)))
+    reference = encode_values(config, np.linspace(0.0, 0.45, 50))
+    unit.calibrate_inhibition(reference)
     drives = compute_drives(unit, encode_values(config, np.linspace(0.55, 1.0, 50)))
 
     rows: list[Row] = []
@@ -101,6 +103,24 @@ def run_seed(config: HALOConfig, seed: int) -> list[Row]:
     for n_active in NOISE_BITS:
         noise = noise_inputs(rng, n_active, config.n_input_dim)
         rows.append(("noise bits", n_active, *measure(unit, compute_drives(unit, noise))))
+    for strength in PV_STRENGTHS:
+        rows.append(("PV strength", strength, *measure(unit, drives, strength=strength)))
+    # Control without PV: A fixed threshold on the drive, matched to k in the same way.
+    # With Lambda = 0 ,r>theta is the same as drive>epsilon*theta
+    epsilon, theta = calibrate_pv(
+        compute_drives(unit, reference),
+        unit._k,
+        epsilon_ratio=config.laminar.pv_epsilon_ratio,
+        pv_lambda=0.0,
+    )
+    for gain in GAINS:
+        drive = l4_relay(drives, gain=gain)
+        active = (drive > epsilon * theta).sum(axis=1)
+        rows.append(("gain, PV off", gain, active, measure(unit, drive)[1]))
+    for background in BACKGROUNDS:
+        drive = l4_relay(drives, background=background)
+        active = (drive > epsilon * theta).sum(axis=1)
+        rows.append(("background, PV off", background, active, measure(unit, drive)[1]))
     return rows
 
 
