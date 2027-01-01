@@ -15,16 +15,16 @@ from pathlib import Path
 import numpy as np
 import csv
 
-ROOT = Path(__file__).parent.parent
-sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from halo.config.loader import load_config
-from halo.config.schema import HALOConfig
+from halo.config.schema import HALOConfig, ScalarEncoderConfig
 from halo.encoders.scalar import ScalarEncoder
 from halo.models.cortical_unit import CorticalUnit
 from halo.models.inhibition import pv_inhibition
 from halo.models.l4 import l4_relay
 
+ROOT = Path(__file__).parent.parent
 SEEDS = range(10)
 GAINS = (0.0, 0.1, 0.25, 0.5, 1.0, 2.0, 4.0)
 BACKGROUNDS = (0.0, 0.5, 1.0, 2.0, 5.0, 10.0)
@@ -39,6 +39,7 @@ Row = tuple[str, float, np.ndarray, np.ndarray]
 def encode_values(config: HALOConfig, values: np.ndarray) -> np.ndarray:
     """Encode scalar values with the encoder from the config."""
     enc = config.encoder
+    assert isinstance(enc, ScalarEncoderConfig)
     encoder = ScalarEncoder(n=enc.n, w=enc.w, min_val=enc.min_val, max_val=enc.max_val)
     return np.array([encoder.encode(value).bits for value in values])
 
@@ -59,6 +60,7 @@ def measure(
     unit: CorticalUnit, drives: np.ndarray, theta_scale: float = 1.0
 ) -> tuple[np.ndarray, np.ndarray]:
     """Apply both rules to the same drives and count the active columns."""
+    assert unit._pv_epsilon is not None and unit._pv_theta is not None
     pv = [
         pv_inhibition(
             drive,
@@ -132,6 +134,8 @@ def save_csv(results: dict[int, list[Row]], path: Path) -> None:
 
 def main() -> None:
     config = load_config(ROOT / "configs" / "laminar.yaml")
+    assert isinstance(config.encoder, ScalarEncoderConfig)
+
     results = {seed: run_seed(config, seed) for seed in SEEDS}
     for n_inputs, n_active in INPUT_SIZES:
         encoder = replace(config.encoder, n=n_inputs, w=n_active)

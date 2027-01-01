@@ -13,6 +13,7 @@ import csv
 from pathlib import Path
 
 import matplotlib.pyplot as plt
+from matplotlib.lines import Line2D
 import numpy as np
 
 RESULTS = Path(__file__).parent / "results"
@@ -55,9 +56,9 @@ def main() -> None:
     axes[0].set_ylabel("Active columns (of 2048)")
     axes[0].set_ylim(-4, 140)
     handles = [
-        plt.Line2D([], [], color=BLUE, lw=2, marker="o", ms=4, label="PV, mean of 10 seeds"),
-        plt.Line2D([], [], color=BLUE, lw=0.8, alpha=0.5, label="PV, single seeds"),
-        plt.Line2D([], [], color="black", lw=1.2, ls="--", label="k-WTA (k = 40)"),
+        Line2D([], [], color=BLUE, lw=2, marker="o", ms=4, label="PV, mean of 10 seeds"),
+        Line2D([], [], color=BLUE, lw=0.8, alpha=0.5, label="PV, single seeds"),
+        Line2D([], [], color="black", lw=1.2, ls="--", label="k-WTA (k = 40)"),
     ]
     fig.legend(handles=handles, loc="outside lower center", ncols=3, frameon=False)
     fig.savefig(RESULTS / "h1a_gate.png", dpi=300)
