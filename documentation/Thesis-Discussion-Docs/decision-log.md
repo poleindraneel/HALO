@@ -7,7 +7,7 @@ Working record of the decisions taken during the thesis, why they were taken, an
 - Add a decision when something is settled, not when it is first discussed. Open items go in the Open Questions table until they are settled.
 - Never delete a decision. If one is reversed, add a new entry that supersedes it and mark the old one "Superseded by D-xx".
 - "Approved by" records who settled it: Subham, Pole, or both.
-- Last updated: 12 December 2026.
+- Last updated: 1 January 2027.
 
 ---
 
@@ -17,7 +17,7 @@ Working record of the decisions taken during the thesis, why they were taken, an
 |---|---|
 | Literature review (#50 to #53) | Done. Sent to Pole on #53, 18 Oct 2026. #51 still open on GitHub but his last comment is addressed. |
 | Task suite (#32, #33, #34) | PR #56 open against `main`, reviewer Pole, milestone Phase 3. Waiting for review. |
-| H1 / Simulation 1 encoding half (#43, #54, #47) | Decisions D-12 to D-16 taken. Feasibility study done (D-15); ε regime set (D-16). Codebase walkthrough done (27 Dec 2026). Next: Pole's agreement on ε, then build on `subham/thesis-code` (D-17). |
+| H1 / Simulation 1 encoding half (#43, #54, #47) | H1a built on `subham/thesis-code` and the k-WTA gate passed (D-19). Results posted on #54. Next: PR to `main`, then Pole's review and his answers (Q-10), then the H2 design session. |
 | H1b timing (#55) | Deferred until H1a is done. |
 | H2, H3, H4 and Simulations 2 and 3 | Not started. Sim 1 design questions for H2 still open (see Section 4). |
 
@@ -96,6 +96,7 @@ Feeds: Implementation (software process).
 **D-12. Calibration: match k-WTA at one reference drive.**
 Date: 6 Dec 2026. Approved by: Subham.
 Revised: 27 Dec 2026 (reference assembly size corrected from about 41 to 40).
+Revised: 1 Jan 2027 (calibration on an average). Overlaps are integers, so many columns tie and a single input rarely gives exactly k active columns. θ is therefore set once per seed so that the average over 50 reference inputs is closest to k, and is then frozen and tested on 50 inputs that share no active bits with them. Pole asked for k = 41 on #54, the value from the feasibility script; 40 was proposed back to him (Q-10).
 Decision: λ is fixed at 1, since it rescales every `r_i` equally and only trades off against θ. θ is calibrated so that at a reference input strength (median drive) the PV operator gives the same assembly size as k-WTA: 2% of 2048 columns, which HALO computes as int(0.02 × 2048) = 40 active. The feasibility study (D-15, D-16) used 41; see the work log entry of 27 Dec 2026. ε is treated as the weak-input parameter that sets where the assembly goes empty, and is reported rather than tuned away. A small sweep of θ around the calibrated value is reported to show the result does not depend on one setting.
 Why: Both arms start from the same operating point, so any difference as drive changes comes from the selection rule.
 Caveat: The match is exact only at the reference drive. State this in the Methodology chapter.
@@ -113,6 +114,7 @@ Date: 6 Dec 2026. Approved by: Subham.
 Decision: L2/3 returns both the binary mask (HTM compatible) and the graded `r_i` as an output field that downstream code and metrics can read. Temporal Memory stays out of L2/3 until the retrieval half of Simulation 1.
 Why: This meets #54's requirement that the graded output is retained downstream, and gives H1b a first timing proxy: if latency falls as `r_i` rises, ranking by `r_i` gives a within-step firing order.
 Caveat: Deriving firing order from `r_i` is an assumption H1b still has to justify, or fall back per D-05.
+Implementation: `CorticalUnit` exposes `r_i` through the property `last_response`; `SDR` is unchanged. Pole was asked on #54 whether he prefers a field on `SDR` (Q-10).
 Feeds: Methodology (L2/3 model), Results (H1b).
 
 **D-15. Feasibility study before integration.**
@@ -122,11 +124,25 @@ Why: A quick prototype (2048 columns, input density 1% to 40%, θ calibrated to 
 Feeds: Methodology (parameter regime), Results (first result).
 
 **D-16. ε regime for the PV operator (settles Q-08).**
-Date: 12 Dec 2026. Approved by: Subham (Pole to confirm).
+Date: 12 Dec 2026. Approved by: Subham and Pole (on #54, Dec 2026), on three conditions: ε = 0.1 is an initial model parameter and not a biological constant; gain and background are tested separately; the noise-only check measures false activations and the empty-assembly rate instead of expecting zero.
 Decision: ε is set to 0.1 times the mean drive at the reference input and is stored in `LaminarConfig` as this ratio, not as an absolute value. θ is calibrated on the encoder output that the simulation actually uses. H1a predicts that, for a fixed input pattern, assembly size grows with input strength and shrinks when non-specific input is added to the normalisation pool; under k-WTA it stays at k.
 Why: The feasibility study (D-15; 2048 columns, frozen random connections, 5 seeds) showed that the prototype's density sweep mixed input strength with the spread of drive across columns. With ε = 0 the operator ignores input strength: the assembly stays at about 41 columns from 0.03 to 5 times the reference drive, so it fails the gate on that axis. Above about 0.2 to 0.8 times the reference drive (depending on connection density), added background enlarges the assembly instead of suppressing it, so the operator no longer behaves as normalisation. Only ε up to about 0.15 keeps both signatures of the normalisation model (growth with input strength, suppression by pooled drive; Carandini and Heeger 2011) at connection probabilities 0.1, 0.25 and 0.5. At ε = 0.1 the gate passes: 0.3, 43 and 109 active columns at 0.25, 1 and 4 times the reference drive, and an empty assembly for most inputs below about 0.2 times.
 Caveat: θ is steep with frozen random connections (θ × 0.9 and θ × 1.1 give 174 and 7 columns at the reference), so the θ sweep in D-12 is ±10 %. θ calibrated on binary input does not transfer to graded input. Recalibrate θ and recheck the ε window in Simulation 2, once learning is on. The model uses exponent 1, where V1 fits average about 2.
 Feeds: Methodology (parameter regime), Results (first result).
+
+**D-18. The PV pool is the mean drive, not the sum.**
+Date: 1 Jan 2027. Approved by: Subham (Pole to confirm, Q-10).
+Decision: The PV operator divides by ε + λ × mean(d). Issue #47 writes the pool as a sum. Both forms are identical if λ_sum = λ_mean / N, with the same ε and θ. Simulation 1 uses the same function.
+Why: With the mean, λ = 1 does not depend on the number of columns. The default ε = 1e-6 in #47 would make the operator ignore input strength, so ε = 0.1 of the reference drive is used there too.
+Caveat: The Computational Foundation chapter gives the normalisation equation with a sum. The Methodology chapter must state how the two forms relate.
+Feeds: Methodology (model description).
+
+**D-19. The k-WTA gate (D-06) is passed.**
+Date: 1 Jan 2027. Approved by: Subham (Pole to review).
+Decision: PV divisive inhibition behaves differently from k-WTA, so work continues to H2. Over 10 seeds, PV activates on average 0, 2.1, 41.5 and 88.6 columns at 0.1, 0.25, 1 and 4 times the reference input strength, and 41.5, 9.5 and 0 columns with added background of 0, 2 and 10 overlap units. k-WTA stays at 40 in every test.
+Why: Both criteria of D-06 are met: assembly size varies with the input, and an empty assembly is reachable.
+Caveat: (1) Above the reference, growth is limited, because ε becomes negligible and `r_i` can rise by at most 10 %. With 21 active input bits, 3 of 10 seeds barely grow (38 to 43 columns at 4 times). A check with 512 and 1024 input bits, added after seeing this, shows growth of at least 2 times in all seeds. (2) θ × 0.9 and θ × 1.1 give 108 and 18 columns at the reference. (3) PV does not reject noise with untrained connections: random input of equal density activates 41 columns, and sparser noise activates more (167 at 5 bits). Repeat with learning on in Simulation 2.
+Feeds: Results (first result), Discussion (limitations).
 
 ---
 
@@ -153,6 +169,7 @@ These mostly concern H2 and the retrieval half of Simulation 1, and are to be se
 | Q-06 | No store-then-partial-cue task exists yet. Build it as a task in the suite, or as part of the Simulation 1 runner? | Retrieval cannot be tested without it. |
 | Q-08 | Which ε regime is biologically justified, and therefore does H1a predict that assembly size grows or shrinks with input drive? | The prototype shows the sign flips with ε, so the parameter would otherwise decide the result. Settle with the feasibility study (D-15). Settled by D-16 (12 Dec 2026). |
 | Q-09 | Does Pole merge PRs with merge commits or squash them? | Decides how `subham/thesis-code` is resynced after each merge (D-17). Observe when #56 is merged. |
+| Q-10 | Pole's answers on #54: k = 40 or 41, mean or sum (D-18), ε in #47, `r_i` as a property or a field on `SDR` (D-14), and whether the H1a PR closes #54. | Small code changes at most. Work continues with the suggested options until he replies. |
 | Q-07 | #47 cites `h1_encoding_gap_analysis.md` and `Layered_Encoding_Retrieval_Hypothesis_and_Simulation_Plan.md`, which are not in the repo. Ask Pole for them or drop the references. | Missing references in the issue. |
 
 ---
@@ -169,6 +186,7 @@ These mostly concern H2 and the retrieval half of Simulation 1, and are to be se
 | 12 Dec 2026 | D-16 recorded and Q-08 settled. Feasibility script, figures and report committed under `h1a-feasibility/`. |
 | 19–27 Dec 2026 | Walkthrough of the code path H1a touches: config and loader, encoder, `CorticalUnit.encode()`, pipeline wiring. Findings: HALO's k-WTA activates int(0.02 × 2048) = 40 columns, while the feasibility script hard-codes K = 41; `encode()` binarises its input (line 140) and every encoding has exactly w active bits, so input strength has to enter as a graded gain in L4Pool; k-WTA is hard-coded at step 6 of `encode()` (line 172), which is where the PV operator plugs in. D-12 corrected to 40. |
 | 27 Dec 2026 | D-17 recorded: one code branch with a PR per milestone. Q-09 opened. |
+| 27 Dec 2026 to 1 Jan 2027 | H1a built on `subham/thesis-code`: `encode()` split, `LaminarConfig`, PV operator, L4 relay, θ calibration, config switch. 255 tests pass, k-WTA behaviour unchanged. Gate run over 10 seeds and passed (D-19). Results posted on #54. |
 
 ---
 
@@ -179,10 +197,10 @@ Where each decision ends up in the thesis, so nothing is lost when the chapters 
 | Chapter | Decisions |
 |---|---|
 | Introduction | D-03 |
-| Methodology: model description | D-04, D-14 |
+| Methodology: model description | D-04, D-14, D-18 |
 | Methodology: simulation conditions and controls | D-01, D-06, D-12, D-13, D-15, D-16 |
 | Methodology: hypotheses and tests | D-02, D-05 |
 | Methodology: input encoding | D-10 |
-| Implementation | D-07, D-08, D-09, D-11 |
-| Results | D-06, D-12, D-13, D-14, D-16 |
-| Discussion | D-01, D-03 |
+| Implementation | D-07, D-08, D-09, D-11, D-17 |
+| Results | D-06, D-12, D-13, D-14, D-16, D-19 |
+| Discussion | D-01, D-03, D-19 |
