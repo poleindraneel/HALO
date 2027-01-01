@@ -28,9 +28,10 @@ import logging
 
 import numpy as np
 
-from halo.config.schema import CorticalConfig
+from halo.config.schema import CorticalConfig, LaminarConfig
 from halo.core.base import CorticalUnitBase
 from halo.core.sdr import SDR
+from halo.models.inhibition import calibrate_pv, pv_inhibition
 
 logger = logging.getLogger(__name__)
 
@@ -65,9 +66,11 @@ class CorticalUnit(CorticalUnitBase):
         config: CorticalConfig,
         rng: np.random.Generator,
         input_dim: int,
+        laminar: LaminarConfig | None = None,
     ) -> None:
         self._unit_id = unit_id
         self._config = config
+        self._laminar = laminar if laminar is not None else LaminarConfig()
         self._rng = rng
         self._input_dim = input_dim
         self._step: int = 0
@@ -108,6 +111,28 @@ class CorticalUnit(CorticalUnitBase):
         """
         return self._last_prediction_accuracy
 
+    @property
+    def last_response(self) -> np.ndarray | None:
+        """Graded PV response ``r_i`` of the last :meth:`encode` call.
+
+        None under k-WTA, which has no graded response, and before the first call.
+        """
+        return self._last_response
+
+    def calibrate_inhibition(self, reference_inputs: np.ndarray) -> None:
+        """Set the PV epsilon and theta once, from inputs of shape ``(n_inputs, input_dim)``.
+
+        Call it before :meth:`encode` when ``inhibition`` is ``"pv"``, and keep the
+        result fixed afterwards.  :meth:`reset` clears it, because the connections change.
+        """
+        drives = np.array([self._compute_drive(x)[0] for x in reference_inputs])
+        self._pv_epsilon, self._pv_theta = calibrate_pv(
+            drives,
+            self._k,
+            epsilon_ratio=self._laminar.pv_epsilon_ratio,
+            pv_lambda=self._laminar.pv_lambda,
+        )
+
     def encode(self, input_data: np.ndarray, *, lateral_bias: np.ndarray | None = None) -> SDR:
         """Compute overlap scores and return the winner-take-all SDR.
 
@@ -119,7 +144,7 @@ class CorticalUnit(CorticalUnitBase):
         4. Multiply by boost factors (homeostatic plasticity).
         5. Add *lateral_bias* — but only to columns that already have feedforward
            support (apical modulation, not driving: Hawkins & Ahmad 2016).
-        6. Top-k columns by boosted overlap → SDR.
+        6. Inhibition → SDR: top-k columns (k-WTA) or the PV rule, set by ``LaminarConfig``.
 
         Parameters
         ----------
@@ -135,41 +160,14 @@ class CorticalUnit(CorticalUnitBase):
         Returns
         -------
         SDR
-            Sparse encoding with ``sparsity * n_columns`` active bits.
+            ``sparsity * n_columns`` active bits under k-WTA; under PV the number varies.
         """
-        input_bool = input_data > 0
 
-        # Step 1 — connected synapses within potential pool
-        connected: np.ndarray = (
-            self._permanences >= self._config.syn_perm_connected
-        ) & self._potential_pool  # (n_columns, input_dim) bool
+        # Steps 1-5 — drive (no state change)
+        drive, overlaps_thresholded, input_bool = self._compute_drive(input_data, lateral_bias)
 
-        # Step 2 — overlap: count of connected + active input bits per column.
-        # Cast to int32 so matmul sums counts, not saturated booleans.
-        overlaps: np.ndarray = connected @ input_bool.astype(np.int32)  # (n_columns,) int
-
-        # Step 3 — stimulus threshold
-        overlaps_thresholded = np.where(
-            overlaps >= self._config.stimulus_threshold, overlaps, 0
-        ).astype(float)
-
-        # Step 4 — homeostatic boosting
-        boosted: np.ndarray = overlaps_thresholded * self._boost_factors
-
-        # Step 5 — apical lateral modulation (modulates, does not drive)
-        # Only applied to columns with non-zero feedforward support to prevent
-        # lateral input from activating columns with no feedforward signal.
-        if lateral_bias is not None:
-            if lateral_bias.shape != (self._config.n_columns,):
-                raise ValueError(
-                    f"lateral_bias must have shape ({self._config.n_columns},), "
-                    f"got {lateral_bias.shape}"
-                )
-            eligible: np.ndarray = overlaps_thresholded > 0
-            boosted = boosted + lateral_bias * eligible
-
-        # Step 6 — winner-take-all
-        bits = self._winner_take_all(boosted, self._k)
+        # Step 6 — inhibition
+        bits = self._inhibit(drive)
 
         # Update duty cycles (moving average)
         self._update_overlap_duty_cycle(overlaps_thresholded > 0)
@@ -438,6 +436,11 @@ class CorticalUnit(CorticalUnitBase):
         # Cache last input for learn()
         self._last_input: np.ndarray | None = None
 
+        # PV inhibition — set by calibrate_inhibition()
+        self._pv_epsilon: float | None = None
+        self._pv_theta: float | None = None
+        self._last_response: np.ndarray | None = None
+
         # ------------------------------------------------------------------
         # Temporal memory state
         # Each cell is addressed by flat index: col * cells_per_column + cell_in_col
@@ -550,6 +553,70 @@ class CorticalUnit(CorticalUnitBase):
                 self._unit_id,
                 int(starved.sum()),
             )
+
+    # ------------------------------------------------------------------
+    # Private — encode stages
+    # ------------------------------------------------------------------
+
+    def _compute_drive(
+        self,
+        input_data: np.ndarray,
+        lateral_bias: np.ndarray | None = None,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """
+        Steps 1-5 of :meth:`encode`: the drive each column receives.
+
+        Reads unit state but never changes it, so the same drive can be
+        passed to different inhibition rules.
+
+        Returns
+        -------
+        tuple
+        ``(drive,overlaps_thresholded,input_bool)``.
+        """
+        input_bool = input_data > 0
+        # Step 1 - Connected synapses within potential pool
+        connected: np.ndarray = (
+            self._permanences >= self._config.syn_perm_connected
+        ) & self._potential_pool  # (n_columns, input_dim) bool
+        # Step 2 - Overlap:count of connected + active input bits per column.
+        # Cast to int32 so matmul sums counts, not saturated booleans.
+        overlaps: np.ndarray = connected @ input_bool.astype(np.int32)  # ( n_columns,) int
+
+        # Step 3 - stimulus threshold
+        overlaps_thresholded = np.where(
+            overlaps >= self._config.stimulus_threshold, overlaps, 0
+        ).astype(float)
+        # Step 4 - homeostatic boosting
+        drive: np.ndarray = overlaps_thresholded * self._boost_factors
+
+        # Step 5 - Apical lateral modulation (Modulates, does not drive)
+        # Only applied to columns with non-zero feedforward support to prevent,
+        # lateral input from activating columns with no feedforward signal.
+        if lateral_bias is not None:
+            if lateral_bias.shape != (self._config.n_columns,):
+                raise ValueError(
+                    f"lateral_bias must have shape ({self._config.n_columns},), "
+                    f"got {lateral_bias.shape}"
+                )
+            eligible: np.ndarray = overlaps_thresholded > 0
+            drive = drive + lateral_bias * eligible
+        return drive, overlaps_thresholded, input_bool
+
+    def _inhibit(self, drive: np.ndarray) -> np.ndarray:
+        """Step 6 of :meth:`encode`: boolean mask of the columns that stay active."""
+        if self._laminar.inhibition == "kwta":
+            return self._winner_take_all(drive, self._k)
+
+        if self._pv_epsilon is None or self._pv_theta is None:
+            raise RuntimeError("PV inhibition is not calibrated: call calibrate_inhibition() first")
+        mask, self._last_response = pv_inhibition(
+            drive,
+            epsilon=self._pv_epsilon,
+            theta=self._pv_theta,
+            pv_lambda=self._laminar.pv_lambda,
+        )
+        return mask
 
     # ------------------------------------------------------------------
     # Private — winner-take-all

@@ -12,6 +12,7 @@ from halo.config.schema import (
     ConsensusConfig,
     HALOConfig,
     HeterarchicalConfig,
+    LaminarConfig,
     ReliabilityConfig,
     ScalarEncoderConfig,
     ThalamicConfig,
@@ -78,6 +79,7 @@ def load_config(path: str | Path) -> HALOConfig:
         if "heterarchical" in raw
         else HeterarchicalConfig()
     )
+    laminar = LaminarConfig(**raw["laminar"]) if "laminar" in raw else LaminarConfig()
 
     cfg = HALOConfig(
         n_units=int(raw["n_units"]),
@@ -91,6 +93,7 @@ def load_config(path: str | Path) -> HALOConfig:
         seed=int(raw["seed"]),
         encoder=encoder,
         heterarchical=heterarchical,
+        laminar=laminar,
     )
     logger.info("Config loaded: %d units, %d steps", cfg.n_units, cfg.max_steps)
     return cfg

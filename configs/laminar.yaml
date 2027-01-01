@@ -1,0 +1,81 @@
+n_units: 4
+n_input_dim: 256
+max_steps: 100
+seed: 42
+
+encoder:
+  type: scalar
+  n: 256          # must match n_input_dim
+  w: 21           # ~8% sparsity
+  min_val: 0.0
+  max_val: 1.0
+  periodic: false
+
+cortical:
+  # Column topology
+  n_columns: 2048
+  sparsity: 0.02
+
+  # Receptive field
+  potential_radius: -1        # -1 = global (all inputs reachable)
+  potential_pct: 0.5          # 50% of inputs sampled as potential synapses
+
+  # Permanence (proximal synapses)
+  syn_perm_connected: 0.5     # Threshold for a synapse to count as connected
+  syn_perm_active_inc: 0.1    # Increment when presynaptic input is active
+  syn_perm_inactive_dec: 0.01 # Decrement when presynaptic input is inactive
+  syn_perm_max: 1.0           # HTM spec fixed maximum
+
+  # Inhibition
+  stimulus_threshold: 0.0     # Min overlap to participate in inhibition
+  local_area_density: 0.02    # Target sparsity within inhibition neighbourhood
+  global_inhibition: true     # Use global winner-take-all
+
+  # Homeostatic plasticity (boosting)
+  max_boost: 10.0
+  duty_cycle_period: 1000
+  min_pct_overlap_duty_cycles: 0.001
+  min_pct_active_duty_cycles: 0.001
+  update_period: 50
+
+  # Legacy (placeholder Hebbian rule — replaced in issue #14)
+  learning_rate: 0.1
+
+  # Temporal Memory (distal synapses — issue #16)
+  cells_per_column: 32
+  activation_threshold: 13   # min connected synapses to prev active cells → active segment
+  min_threshold: 10           # min potential synapses to prev active cells → matching segment
+  max_new_synapse_count: 20   # max new synapses grown per winner cell per step
+  initial_permanence: 0.21    # starting permanence for newly grown synapses (< syn_perm_connected)
+  permanence_increment: 0.1   # TM Hebbian increment (distinct from SP syn_perm_active_inc)
+  permanence_decrement: 0.1   # TM Hebbian decrement
+  predicted_segment_decrement: 0.0  # punishment for wrong predictions (0 = off)
+
+heterarchical:
+  lateral_lr: 0.01
+  lateral_decay: 0.001
+  lateral_sparsity: 0.1   # 10% of column pairs connected per unit edge
+
+thalamic:
+  aggregation: or
+
+trn:
+  entropy_threshold: 0.5
+
+reliability:
+  initial_score: 0.5
+  alpha: 0.1
+  min_score: 0.01
+  max_score: 1.0
+
+consensus:
+  method: weighted_vote
+
+
+
+# PV inhibition instead of k-WTA (H1a, issue #54).
+# Each unit must be calibrated with calibrate_inhibition() before encode().
+laminar:
+  inhibition: pv
+  pv_lambda: 1.0
+  pv_epsilon_ratio: 0.1   # initial model parameter, relative to the mean reference drive
