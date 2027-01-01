@@ -144,3 +144,45 @@ After the calibration, $\varepsilon$ and $\theta$ stay fixed, except in the test
 | Ratio of $\varepsilon$ to the mean reference drive | $\rho$ | 0.1 |
 | Constant of the PV operator | $\varepsilon$ | 0.52 to 0.53 (calibrated) |
 | Firing threshold | $\theta$ | 1.57 to 1.72 (calibrated) |
+
+## 5.7 Design of the kWTA Gate
+
+The gate asks whether the PV operator behaves differently from kWTA before any later simulation is built on it. It addresses RQ3 and gives the first test of H1a.
+
+### 5.7.1 Procedure
+
+Every run starts from a random seed that determines the connections of the column. After the calibration of Section 5.6.2, the column receives 50 test inputs. They encode evenly spaced numbers between 0.55 and 1, whereas the reference inputs cover the range from 0 to 0.45. No test input shares an active bit with a reference input, so the results do not depend on the inputs to which $\theta$ was fitted.
+
+For each test input, the overlaps are computed once, and the relay turns them into the drive for the chosen gain and background. The same drive is then passed to each inhibition rule. Any difference between the rules therefore comes from the rules themselves and not from the input or the connections. The procedure is repeated for 10 seeds.
+
+### 5.7.2 Conditions
+
+Table 5.3 lists the conditions. In each of them, every factor that is not mentioned stays at its reference value.
+
+**Table 5.3.** Conditions of the gate. The background is given in units of overlap.
+
+| **Factor** | **Levels** | **Purpose** |
+|---|---|---|
+| Gain *g* | 0, 0.1, 0.25, 0.5, 1, 2, 4 | Response to input strength (RQ3) |
+| Background *b* | 0, 0.5, 1, 2, 5, 10 | Response to unspecific drive |
+| PV strength $\lambda$ | 0, 0.5, 0.75, 1, 1.25, 1.5, 2 | Control of assembly size by PV (H1a) |
+| Fixed threshold, no PV | Gain and background as above | Control for the effect of a threshold alone |
+| Threshold $\theta$ | 0.9 and 1.1 times the calibrated value, at every gain | Sensitivity to the calibration |
+| Input size *M* | 512 and 1024 bits, at every gain | Dependence on the number of input bits |
+| Random input | 1, 5, 10, 21 and 40 active bits | Response to input without structure |
+
+For the larger inputs, the number of active bits is raised to 42 and 84, which keeps the share of active bits the same, and the calibration is repeated. In the last condition, 50 inputs with active bits at random positions replace the encoded numbers.
+
+Three of these conditions were added after the first results were known. The input size was varied because the assembly hardly grew above the reference in some seeds. The fixed threshold was added because a response to input strength alone does not show that normalisation is responsible. The PV strength, which H1a requires to be varied, was added at the same time. All three are marked as later additions in the results.
+
+### 5.7.3 Measures and Criteria
+
+Two measures are taken from every condition: the assembly size and the share of test inputs that leave the assembly empty. Both are averaged over the 50 inputs of a seed. The results report the mean over the 10 seeds together with the lowest and the highest seed, because the seeds and not the single inputs are the independent repetitions.
+
+The gate is passed if the PV operator meets the three criteria of RQ3 (Section 4.2):
+
+1. The assembly size changes with the total input drive.
+2. Weak input can leave the assembly empty.
+3. The graded response $r_i$ is available after the selection.
+
+The first two must be met in the same parameter setting. If the operator reached them only where every input is silenced, this would count as no demonstrated difference from kWTA. The third criterion is a property of the implementation and is checked by a unit test and not by the simulation. H1a adds a further expectation: with $\varepsilon$ and $\theta$ fixed, the assembly must shrink as $\lambda$ increases.
