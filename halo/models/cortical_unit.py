@@ -110,6 +110,7 @@ class CorticalUnit(CorticalUnitBase):
         - Values in (0, 1) reflect partial prediction (mixed predicted + bursting columns)
         """
         return self._last_prediction_accuracy
+
     @property
     def last_response(self) -> np.ndarray | None:
         """Graded PV response ``r_i`` of the last :meth:`encode` call.
@@ -131,6 +132,7 @@ class CorticalUnit(CorticalUnitBase):
             epsilon_ratio=self._laminar.pv_epsilon_ratio,
             pv_lambda=self._laminar.pv_lambda,
         )
+
     def encode(self, input_data: np.ndarray, *, lateral_bias: np.ndarray | None = None) -> SDR:
         """Compute overlap scores and return the winner-take-all SDR.
 
@@ -142,7 +144,7 @@ class CorticalUnit(CorticalUnitBase):
         4. Multiply by boost factors (homeostatic plasticity).
         5. Add *lateral_bias* — but only to columns that already have feedforward
            support (apical modulation, not driving: Hawkins & Ahmad 2016).
-        6. Top-k columns by boosted overlap → SDR.
+        6. Inhibition → SDR: top-k columns (k-WTA) or the PV rule, set by ``LaminarConfig``.
 
         Parameters
         ----------
@@ -158,9 +160,9 @@ class CorticalUnit(CorticalUnitBase):
         Returns
         -------
         SDR
-            Sparse encoding with ``sparsity * n_columns`` active bits.
+            ``sparsity * n_columns`` active bits under k-WTA; under PV the number varies.
         """
-        
+
         # Steps 1-5 — drive (no state change)
         drive, overlaps_thresholded, input_bool = self._compute_drive(input_data, lateral_bias)
 
@@ -551,40 +553,44 @@ class CorticalUnit(CorticalUnitBase):
                 self._unit_id,
                 int(starved.sum()),
             )
+
     # ------------------------------------------------------------------
     # Private — encode stages
     # ------------------------------------------------------------------
 
-    
     def _compute_drive(
-            self,
-            input_data: np.ndarray,
-            lateral_bias: np.ndarray| None=None,
-    )-> tuple[np.ndarray,np.ndarray,np.ndarray]:
-        """Steps 1-5 of : meth :`encode`: the drive each column receives.
-        Read unit state but never changes it , so the same drive can be passed 
-        to different inhibition rules.
-        
+        self,
+        input_data: np.ndarray,
+        lateral_bias: np.ndarray | None = None,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """
+        Steps 1-5 of :meth:`encode`: the drive each column receives.
+
+        Reads unit state but never changes it, so the same drive can be
+        passed to different inhibition rules.
+
         Returns
         -------
         tuple
         ``(drive,overlaps_thresholded,input_bool)``.
         """
-        input_bool = input_data>0
-        #Step 1 - Connected synapses within potential pool
-        connected: np.ndarray=(
-            self._permanences >= self._config.syn_perm_connected)& self._potential_pool #(n_columns, input_dim) bool 
-        #Step 2 - Overlap:count of connected + active input bits per column. 
+        input_bool = input_data > 0
+        # Step 1 - Connected synapses within potential pool
+        connected: np.ndarray = (
+            self._permanences >= self._config.syn_perm_connected
+        ) & self._potential_pool  # (n_columns, input_dim) bool
+        # Step 2 - Overlap:count of connected + active input bits per column.
         # Cast to int32 so matmul sums counts, not saturated booleans.
-        overlaps: np.ndarray= connected @ input_bool.astype(np.int32) # ( n_columnw,) int
+        overlaps: np.ndarray = connected @ input_bool.astype(np.int32)  # ( n_columns,) int
 
-        #Step 3 - stimulus threshold 
-        overlaps_thresholded= np.where(
-            overlaps >= self._config.stimulus_threshold,overlaps,0).astype(float)
-        #Step 4 - homeostatic boosting 
-        drive: np.ndarray = overlaps_thresholded*self._boost_factors
+        # Step 3 - stimulus threshold
+        overlaps_thresholded = np.where(
+            overlaps >= self._config.stimulus_threshold, overlaps, 0
+        ).astype(float)
+        # Step 4 - homeostatic boosting
+        drive: np.ndarray = overlaps_thresholded * self._boost_factors
 
-        #Step 5 - Apical lateral modulation (Modulates, does not drive)
+        # Step 5 - Apical lateral modulation (Modulates, does not drive)
         # Only applied to columns with non-zero feedforward support to prevent,
         # lateral input from activating columns with no feedforward signal.
         if lateral_bias is not None:
@@ -593,19 +599,17 @@ class CorticalUnit(CorticalUnitBase):
                     f"lateral_bias must have shape ({self._config.n_columns},), "
                     f"got {lateral_bias.shape}"
                 )
-            eligible: np.ndarray=overlaps_thresholded>0
-            drive = drive + lateral_bias*eligible
-        return drive,overlaps_thresholded,input_bool
-    
+            eligible: np.ndarray = overlaps_thresholded > 0
+            drive = drive + lateral_bias * eligible
+        return drive, overlaps_thresholded, input_bool
+
     def _inhibit(self, drive: np.ndarray) -> np.ndarray:
         """Step 6 of :meth:`encode`: boolean mask of the columns that stay active."""
         if self._laminar.inhibition == "kwta":
             return self._winner_take_all(drive, self._k)
 
         if self._pv_epsilon is None or self._pv_theta is None:
-            raise RuntimeError(
-                "PV inhibition is not calibrated: call calibrate_inhibition() first"
-            )
+            raise RuntimeError("PV inhibition is not calibrated: call calibrate_inhibition() first")
         mask, self._last_response = pv_inhibition(
             drive,
             epsilon=self._pv_epsilon,
@@ -614,7 +618,6 @@ class CorticalUnit(CorticalUnitBase):
         )
         return mask
 
-    
     # ------------------------------------------------------------------
     # Private — winner-take-all
     # ------------------------------------------------------------------

@@ -122,7 +122,7 @@ def save_csv(results: dict[int, list[Row]], path: Path) -> None:
     """Save one line per seed, test and level."""
     path.parent.mkdir(exist_ok=True)
     with path.open("w", newline="", encoding="utf-8") as fh:
-        writer = csv.writer(fh)
+        writer = csv.writer(fh, lineterminator="\n")
         writer.writerow(["seed", "test", "level", "pv_size", "pv_empty", "kwta_size", "kwta_empty"])
         for seed, rows in results.items():
             for test, level, pv, kwta in rows:

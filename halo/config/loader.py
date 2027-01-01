@@ -79,7 +79,7 @@ def load_config(path: str | Path) -> HALOConfig:
         if "heterarchical" in raw
         else HeterarchicalConfig()
     )
-    laminar= LaminarConfig(**raw["laminar"])if "laminar" in raw else LaminarConfig()
+    laminar = LaminarConfig(**raw["laminar"]) if "laminar" in raw else LaminarConfig()
 
     cfg = HALOConfig(
         n_units=int(raw["n_units"]),

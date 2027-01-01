@@ -289,29 +289,32 @@ class CorticalConfig:
         self.syn_perm_trim_threshold = self.syn_perm_active_inc / 2.0
         self.syn_perm_below_stimulus_inc = self.syn_perm_connected / 10.0
 
+
 @dataclass
 class LaminarConfig:
-    """ Parameters for the laminar column : which inhibition rule selects active columns.
+    """Parameters for the laminar column : which inhibition rule selects active columns.
     The PV rule is ``r_i = d_i / (eps+pv_lambda*mean(d))``, and a column is active if ``r_i >theta``.
-    
+
     Parameters
     ----------
     inhibition:
         ``"kwta"`` - exactly k columns win (baseline).
         ``"pv"`` - divisive normalisation by the pooled drive, then a threshold.
-    
+
     pv_lambda:
         Weight of the pooled drive in the denominator.
     pv_epsilon_ratio:
-        ``eps`` as a fraction of the mean drive at the reference input. A ratio, not an absolute value, so it keeps its meaning if the drive scale changes.
+        ``eps`` as a fraction of the mean drive at the reference input.  A ratio,
+        not an absolute value, so it keeps its meaning if the drive scale changes.
 
     References
     ----------
     Carandini & Heeger 2011 (divisive normalisation)
     """
-    inhibition: str = "kwta" # "kwta" | "pv"
-    pv_lambda: float = 1.0 
-    pv_epsilon_ratio: float=0.1
+
+    inhibition: str = "kwta"  # "kwta" | "pv"
+    pv_lambda: float = 1.0
+    pv_epsilon_ratio: float = 0.1
 
     def __post_init__(self) -> None:
         if self.inhibition not in _VALID_INHIBITION_TYPES:
@@ -321,8 +324,9 @@ class LaminarConfig:
             )
         if self.pv_lambda <= 0.0:
             raise ValueError(f"pv_lambda must be > 0, got {self.pv_lambda}")
-        if self.pv_epsilon_ratio <=0.0:
+        if self.pv_epsilon_ratio <= 0.0:
             raise ValueError(f"pv_epsilon_ratio must be >0, got {self.pv_epsilon_ratio}")
+
 
 @dataclass
 class ThalamicConfig:

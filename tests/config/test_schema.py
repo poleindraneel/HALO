@@ -339,9 +339,11 @@ def test_baseline_yaml_loads_with_encoder(tmp_path: pytest.TempPathFactory) -> N
     assert cfg.encoder.n == cfg.n_input_dim
     assert cfg.encoder.w == 21
 
+
 # ---------------------------------------------------------------------------
 # Laminar config tests
 # ---------------------------------------------------------------------------
+
 
 def test_laminar_config_defaults_to_kwta() -> None:
     cfg = LaminarConfig()
@@ -373,7 +375,8 @@ def test_laminar_config_lambda_zero_raises() -> None:
 def test_halo_config_laminar_defaults_to_kwta() -> None:
     cfg = HALOConfig(**_halo_config_kwargs())
     assert cfg.laminar.inhibition == "kwta"
-    
+
+
 def test_loader_without_laminar_block_defaults_to_kwta() -> None:
     cfg = load_config(Path("configs/baseline.yaml"))
     assert cfg.laminar == LaminarConfig()
@@ -389,6 +392,7 @@ def test_loader_reads_laminar_block(tmp_path: Path) -> None:
     assert cfg.laminar.inhibition == "pv"
     assert cfg.laminar.pv_epsilon_ratio == 0.05
     assert cfg.laminar.pv_lambda == 1.0  # not in the block, so the default applies
+
 
 def test_laminar_yaml_differs_from_baseline_only_in_inhibition() -> None:
     baseline = load_config(Path("configs/baseline.yaml"))

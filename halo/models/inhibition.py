@@ -12,9 +12,11 @@ __all__ = ["calibrate_pv", "pv_inhibition", "pv_response"]
 
 
 def pv_response(drive: np.ndarray, epsilon: float, pv_lambda: float = 1.0) -> np.ndarray:
-    """Return the graded response ``r_i=d_i/(epsilon+pv_lambda*mean(d))``.
-    The pool is the mean,so ``pv_lambda`` does not depend on the number of columns. Issue #47 writes it as a sum
-    ; both agree if its lambda is ``pv_lambda/n_columns``.
+    """Return the graded response ``r_i = d_i / (epsilon + pv_lambda * mean(d))``.
+
+    The pool is the mean, so ``pv_lambda`` does not depend on the number of columns.
+    Issue #47 writes it as a sum; both agree if its lambda is ``pv_lambda / n_columns``.
+
     Parameters
     ----------
     drive:
@@ -47,10 +49,11 @@ def pv_inhibition(
 def calibrate_pv(
     reference_drives: np.ndarray, k: int, *, epsilon_ratio: float, pv_lambda: float = 1.0
 ) -> tuple[float, float]:
-    """
-    Return ``(epsilon,theta)`` so that on average *k* columns are active.
-    Overlaps are integers, so many columns tie and one input rarely gives exactly *k*. The average over all reference inputs
-    is matched instead.
+    """Return ``(epsilon, theta)`` so that on average *k* columns are active.
+
+    Overlaps are integers, so many columns tie and one input rarely gives
+    exactly *k*.  The average over all reference inputs is matched instead.
+
     Parameters
     ----------
     reference_drives:
@@ -58,14 +61,14 @@ def calibrate_pv(
     k:
         Target number of active columns, taken from the K-WTA baseline.
     epsilon_ratio :
-        ``LaminarConfig.pv_epsilon_ratio``: epsilom relative to the mean drive.
+        ``LaminarConfig.pv_epsilon_ratio``: epsilon relative to the mean drive.
     """
     epsilon = epsilon_ratio * float(reference_drives.mean())
     responses = np.array([pv_response(d, epsilon, pv_lambda) for d in reference_drives])
 
     levels = np.unique(responses)
     if levels.size < 2:
-                raise ValueError("cannot calibrate theta: all reference responses are equal")
+        raise ValueError("cannot calibrate theta: all reference responses are equal")
     # Candidates lie halfway between neighbouring responses value.
     candidates = (levels[:-1] + levels[1:]) / 2.0
     n_below = np.searchsorted(np.sort(responses, axis=None), candidates, side="right")
