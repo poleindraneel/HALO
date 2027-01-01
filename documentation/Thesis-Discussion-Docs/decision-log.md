@@ -17,7 +17,7 @@ Working record of the decisions taken during the thesis, why they were taken, an
 |---|---|
 | Literature review (#50 to #53) | Done. Sent to Pole on #53, 18 Oct 2026. #51 still open on GitHub but his last comment is addressed. |
 | Task suite (#32, #33, #34) | PR #56 open against `main`, reviewer Pole, milestone Phase 3. Waiting for review. |
-| H1 / Simulation 1 encoding half (#43, #54, #47) | H1a built on `subham/thesis-code` and the k-WTA gate passed (D-19). Results posted on #54. Next: PR to `main`, then Pole's review and his answers (Q-10), then the H2 design session. |
+| H1 / Simulation 1 encoding half (#43, #54, #47) | H1a built on `subham/thesis-code` and the k-WTA gate passed (D-19). Results posted on #54, PR #57 open against `main`, reviewer Pole. Waiting for his review and his answers (Q-10). Next: H2 design session. |
 | H1b timing (#55) | Deferred until H1a is done. |
 | H2, H3, H4 and Simulations 2 and 3 | Not started. Sim 1 design questions for H2 still open (see Section 4). |
 
@@ -169,7 +169,7 @@ These mostly concern H2 and the retrieval half of Simulation 1, and are to be se
 | Q-06 | No store-then-partial-cue task exists yet. Build it as a task in the suite, or as part of the Simulation 1 runner? | Retrieval cannot be tested without it. |
 | Q-08 | Which ε regime is biologically justified, and therefore does H1a predict that assembly size grows or shrinks with input drive? | The prototype shows the sign flips with ε, so the parameter would otherwise decide the result. Settle with the feasibility study (D-15). Settled by D-16 (12 Dec 2026). |
 | Q-09 | Does Pole merge PRs with merge commits or squash them? | Decides how `subham/thesis-code` is resynced after each merge (D-17). Observe when #56 is merged. |
-| Q-10 | Pole's answers on #54: k = 40 or 41, mean or sum (D-18), ε in #47, `r_i` as a property or a field on `SDR` (D-14), and whether the H1a PR closes #54. | Small code changes at most. Work continues with the suggested options until he replies. |
+| Q-10 | Pole's answers on #54: k = 40 or 41, mean or sum (D-18), ε in #47, `r_i` as a property or a field on `SDR` (D-14), and whether PR #57 closes #54. | Small code changes at most. Work continues with the suggested options until he replies. |
 | Q-07 | #47 cites `h1_encoding_gap_analysis.md` and `Layered_Encoding_Retrieval_Hypothesis_and_Simulation_Plan.md`, which are not in the repo. Ask Pole for them or drop the references. | Missing references in the issue. |
 
 ---
@@ -186,7 +186,7 @@ These mostly concern H2 and the retrieval half of Simulation 1, and are to be se
 | 12 Dec 2026 | D-16 recorded and Q-08 settled. Feasibility script, figures and report committed under `h1a-feasibility/`. |
 | 19–27 Dec 2026 | Walkthrough of the code path H1a touches: config and loader, encoder, `CorticalUnit.encode()`, pipeline wiring. Findings: HALO's k-WTA activates int(0.02 × 2048) = 40 columns, while the feasibility script hard-codes K = 41; `encode()` binarises its input (line 140) and every encoding has exactly w active bits, so input strength has to enter as a graded gain in L4Pool; k-WTA is hard-coded at step 6 of `encode()` (line 172), which is where the PV operator plugs in. D-12 corrected to 40. |
 | 27 Dec 2026 | D-17 recorded: one code branch with a PR per milestone. Q-09 opened. |
-| 27 Dec 2026 to 1 Jan 2027 | H1a built on `subham/thesis-code`: `encode()` split, `LaminarConfig`, PV operator, L4 relay, θ calibration, config switch. 255 tests pass, k-WTA behaviour unchanged. Gate run over 10 seeds and passed (D-19). Results posted on #54. |
+| 27 Dec 2026 to 1 Jan 2027 | H1a built on `subham/thesis-code`: `encode()` split, `LaminarConfig`, PV operator, L4 relay, θ calibration, config switch. 255 tests pass, k-WTA behaviour unchanged. Gate run over 10 seeds and passed (D-19). Results posted on #54, PR #57 opened. |
 
 ---
 
