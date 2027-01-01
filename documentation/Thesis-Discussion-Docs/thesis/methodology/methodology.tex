@@ -30,9 +30,9 @@ overlap of minicolumn $i$ is
   o_i = \sum_{j=1}^{M} C_{ij}\, x_j .
   \label{eq:overlap}
 \end{equation}
-
 With 21 active bits, the expected overlap is $21 \times 0.25 = 5.25$. Because nothing has been learned, the overlaps differ
 between minicolumns only through their random connections.
+
 In the reference condition, the drive is equal to the overlap, $d_i = o_i$. Section~\ref{sec:meth-relay} describes how the drive is changed to vary input
 strength and background.
 \subsection{The kWTA Baseline}
@@ -166,6 +166,71 @@ drives are distributed around the threshold, which is why it is tested in the ga
 
 \section{Input Strength and Background}
 \label{sec:meth-relay}
+
+The gate needs inputs of different strength, but the encoder cannot provide them, because its output is binary and every 
+encoded number activates 21 bits. Input strength is therefore varied after the overlap has been computed, in a relay 
+that stands for layer~4.
+
+\subsection{The Layer 4 Relay}
+\label{subsec:meth-l4}
+
+In the canonical microcircuit of Section~\ref{sec:bio-canonical}, feedforward input reaches layer~4 first and is passed on to layers 
+2/3. The relay represents this step as a linear function of the overlap,
+\begin{equation}
+  d_i = g\,o_i + b ,
+  \label{eq:relay}
+\end{equation}
+where the gain $g \geq 0$ is the input strength and $b \geq 0$ is a background drive in units of overlap. The reference condition is 
+$g = 1$ and $b = 0$. The relay does not select minicolumns. Inhibition within layer~4 is left out, so that the assembly size
+depends only on the inhibition rule in L2/3.
+
+The two parameters change the drive in different ways. The gain multiplies all drives and keeps their ratios, as if the same 
+pattern were presented more strongly. The background adds the same amount to every minicolumn, whatever the input is. It keeps
+the differences between the drives but makes them smaller relative to the mean. Gain and background are varied separately. Changing
+the number of active input bits instead would change the strength of the drive and its relative spread at the same time.
+
+\subsection{Expected Effects}
+\label{subsec:meth-relay-expected}
+
+The effect of the gain on the PV operator follows from
+Equation~\ref{eq:pv-gain}. For the background, inserting $d_i = o_i + b$ into
+Equation~\ref{eq:pv-threshold} shows that minicolumn $i$ is active if
+\begin{equation}
+  o_i > \theta\varepsilon + \theta\lambda\bar{o} + (\theta\lambda - 1)\,b ,
+  \label{eq:pv-background}
+\end{equation}
+where $\bar{o}$ is the mean overlap. Each drive rises by $b$, but the threshold
+rises by $\theta\lambda b$. If $\theta\lambda > 1$, the threshold rises faster
+than the drives, so more background can only shrink the assembly, until it is
+empty. If $\theta\lambda < 1$, more background would enlarge the assembly
+instead. With $\lambda = 1$, the first case applies whenever the calibrated
+$\theta$ is above one, which holds in every run
+(Section~\ref{sec:meth-parameters}).
+
+Table~\ref{tab:relay-expected} compares this with the other two rules. A fixed
+threshold does not react to the mean drive, so gain and background can both only
+enlarge the assembly. Under kWTA, neither changes its size. The opposite
+directions of gain and background therefore distinguish PV inhibition from both
+alternatives.
+
+\begin{table}[htbp]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{lll}
+\hline
+\textbf{Rule} & \textbf{Higher gain} & \textbf{More background} \\
+\hline
+kWTA & No change & No change \\
+Fixed threshold & Grows & Grows \\
+PV operator & Grows, with a limit & Shrinks until empty \\
+\hline
+\end{tabular}
+\caption{Expected change in assembly size under each inhibition rule. Because
+overlaps are integers, the size changes in steps and can stay the same between
+two neighbouring levels.}
+\label{tab:relay-expected}
+\end{table}
 
 \section{Parameters}
 \label{sec:meth-parameters}

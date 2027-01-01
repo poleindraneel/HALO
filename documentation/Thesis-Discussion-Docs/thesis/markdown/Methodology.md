@@ -77,3 +77,34 @@ For $\varepsilon = 0$ the gain cancels. The operator then selects the same minic
 For $\varepsilon > 0$ and $\lambda > 0$, the response of every driven minicolumn rises with the gain, so a stronger version of the same pattern can enlarge the assembly but never shrink it. The two limits of Equation (5.6) show where this matters. As *g* approaches zero, all responses approach zero and the assembly becomes empty. As *g* grows, each response approaches $d_i/(\lambda\bar{d})$ and the influence of $\varepsilon$ disappears. Relative to its value at $g = 1$, a response can rise by at most a factor of $1 + \varepsilon/(\lambda\bar{d})$. With $\lambda = 1$ and $\varepsilon$ set to one tenth of the mean reference drive, as in this thesis, this is an increase of about 10 % for a typical reference input. The operator is therefore expected to respond strongly to inputs weaker than the reference and only to a limited extent to stronger ones.
 
 These properties describe what the operator can do. Whether the assembly size changes in practice depends on how the drives are distributed around the threshold, which is why it is tested in the gate and not assumed.
+## 5.5 Input Strength and Background
+
+The gate needs inputs of different strength, but the encoder cannot provide them, because its output is binary and every encoded number activates 21 bits. Input strength is therefore varied after the overlap has been computed, in a relay that stands for layer 4.
+
+### 5.5.1 The Layer 4 Relay
+
+In the canonical microcircuit of Section 1.4, feedforward input reaches layer 4 first and is passed on to layers 2/3. The relay represents this step as a linear function of the overlap,
+
+$$d_i = g\,o_i + b, \tag{5.7}$$
+
+where the gain $g \geq 0$ is the input strength and $b \geq 0$ is a background drive in units of overlap. The reference condition is $g = 1$ and $b = 0$. The relay does not select minicolumns. Inhibition within layer 4 is left out, so that the assembly size depends only on the inhibition rule in L2/3.
+
+The two parameters change the drive in different ways. The gain multiplies all drives and keeps their ratios, as if the same pattern were presented more strongly. The background adds the same amount to every minicolumn, whatever the input is. It keeps the differences between the drives but makes them smaller relative to the mean. Gain and background are varied separately. Changing the number of active input bits instead would change the strength of the drive and its relative spread at the same time.
+
+### 5.5.2 Expected Effects
+
+The effect of the gain on the PV operator follows from Equation (5.6). For the background, inserting $d_i = o_i + b$ into Equation (5.5) shows that minicolumn *i* is active if
+
+$$o_i > \theta\varepsilon + \theta\lambda\bar{o} + (\theta\lambda - 1)\,b, \tag{5.8}$$
+
+where $\bar{o}$ is the mean overlap. Each drive rises by *b*, but the threshold rises by $\theta\lambda b$. If $\theta\lambda > 1$, the threshold rises faster than the drives, so more background can only shrink the assembly, until it is empty. If $\theta\lambda < 1$, more background would enlarge the assembly instead. With $\lambda = 1$, the first case applies whenever the calibrated $\theta$ is above one, which holds in every run (Section 5.6).
+
+Table 5.1 compares this with the other two rules. A fixed threshold does not react to the mean drive, so gain and background can both only enlarge the assembly. Under kWTA, neither changes its size. The opposite directions of gain and background therefore distinguish PV inhibition from both alternatives.
+
+**Table 5.1.** Expected change in assembly size under each inhibition rule. Because overlaps are integers, the size changes in steps and can stay the same between two neighbouring levels.
+
+| **Rule** | **Higher gain** | **More background** |
+|---|---|---|
+| kWTA | No change | No change |
+| Fixed threshold | Grows | Grows |
+| PV operator | Grows, with a limit | Shrinks until empty |
