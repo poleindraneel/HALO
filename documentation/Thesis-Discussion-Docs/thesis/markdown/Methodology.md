@@ -1,30 +1,62 @@
 # 5 Methodology
 
+## 5.3 Column Model and kWTA Baseline
+
+Both inhibition rules compared in this chapter act on the same column model. This section describes how the model computes the drive to each minicolumn, how the kWTA baseline selects from it, and which parts of the model are switched off.
+
+### 5.3.1 From Input to Overlap
+
+The column model is the Spatial Pooler of Section 2.2.2, as implemented in the HALO framework. It has $N = 2048$ minicolumns, which stand for the L2/3 population. Its input is a binary vector *x* of $M = 256$ bits from a scalar encoder, which represents a number as a block of 21 neighbouring active bits. Similar numbers therefore share active bits, and every encoded number activates the same number of bits.
+
+Each minicolumn has a potential pool of half the input bits, drawn at random. The permanence of each synapse in this pool is drawn uniformly between 0.4 and 0.6, and a synapse is connected if its permanence is at least 0.5. About one quarter of all possible synapses are therefore connected. With $C_{ij} = 1$ if input bit *j* is connected to minicolumn *i*, and $C_{ij} = 0$ otherwise, the overlap of minicolumn *i* is
+
+$$o_i = \sum_{j=1}^{M} C_{ij}\, x_j. \tag{5.1}$$
+
+With 21 active bits, the expected overlap is $21 \times 0.25 = 5.25$. Because nothing has been learned, the overlaps differ between minicolumns only through their random connections.
+
+In the reference condition, the drive is equal to the overlap, $d_i = o_i$. Section 5.5 describes how the drive is changed to vary input strength and background.
+
+### 5.3.2 The kWTA Baseline
+
+The baseline activates the *k* minicolumns with the largest drive,
+
+$$a_i = \begin{cases} 1 & \text{if } d_i \text{ is among the } k \text{ largest drives,} \\ 0 & \text{otherwise,} \end{cases} \tag{5.2}$$
+
+with $k = \lfloor 0.02\,N \rfloor = 40$. The target of 2 % is the typical value for the Spatial Pooler [1], and the selection is global, so all minicolumns compete with each other.
+
+Two properties matter for the comparison. First, the assembly always contains exactly *k* minicolumns. Only the ranking of the drives counts, so multiplying all drives by the same factor or adding the same amount to all of them does not change its size. This holds even if every drive is zero. Second, overlaps are integers, so several minicolumns often share the drive at the cut-off. Which of them are selected is then arbitrary, whereas a rule based on a threshold treats minicolumns with equal drive alike.
+
+The Spatial Pooler can also apply a stimulus threshold, a minimum overlap that a minicolumn must reach before it can compete. It is set to zero here, so that no second mechanism silences weakly driven minicolumns and the two inhibition rules are compared directly.
+
+### 5.3.3 Learning, Boosting and Temporal Memory
+
+Learning, boosting and Temporal Memory are switched off in the gate. Without learning, the permanences keep their initial values, so all conditions of a run use the same connections. Boosting raises the drive of minicolumns that are rarely active and so evens out activity across the population. It would work against a variable assembly size, which is what the gate measures. Temporal Memory is not needed, because the gate presents single inputs and not sequences. The gate therefore tests the inhibition rule and not a trained column.
+
 ## 5.4 The PV Operator
 
-The baseline of Section 5.3 selects a fixed number of minicolumns by rank. The PV operator replaces this selection step and leaves everything before it unchanged. Its form follows the description of PV cells in Section 1.3. They act close to the site where spikes are initiated, so the operator is applied to the summed drive of a minicolumn and not to its separate inputs. Their local connections are dense and relatively non-selective [1], so all minicolumns share one inhibitory signal. That this signal divides the drive is a modelling choice, for the reasons given in Section 2.6.1.
+The baseline of Section 5.3 selects a fixed number of minicolumns by rank. The PV operator replaces this selection step and leaves everything before it unchanged. Its form follows the description of PV cells in Section 1.3. They act close to the site where spikes are initiated, so the operator is applied to the summed drive of a minicolumn and not to its separate inputs. Their local connections are dense and relatively non-selective [2], so all minicolumns share one inhibitory signal. That this signal divides the drive is a modelling choice, for the reasons given in Section 2.6.1.
 
 ### 5.4.1 Definition
 
 Let $d_i \geq 0$ be the drive to minicolumn *i*, and let *N* be the number of minicolumns. The operator first computes a graded response,
 
-$$r_i = \frac{d_i}{\varepsilon + \lambda \bar{d}}, \qquad \bar{d} = \frac{1}{N} \sum_{j=1}^{N} d_j, \tag{5.1}$$
+$$r_i = \frac{d_i}{\varepsilon + \lambda \bar{d}}, \qquad \bar{d} = \frac{1}{N} \sum_{j=1}^{N} d_j, \tag{5.3}$$
 
 where $\lambda \geq 0$ is the strength of PV inhibition and $\varepsilon > 0$ is a constant in units of drive. A minicolumn becomes active if its response exceeds a firing threshold $\theta > 0$,
 
-$$a_i = \begin{cases} 1 & \text{if } r_i > \theta, \\ 0 & \text{otherwise.} \end{cases} \tag{5.2}$$
+$$a_i = \begin{cases} 1 & \text{if } r_i > \theta, \\ 0 & \text{otherwise.} \end{cases} \tag{5.4}$$
 
 The assembly size is the number of active minicolumns, $\sum_i a_i$. It is a result of the operator and not one of its parameters. The binary vector *a* has the same format as the output of kWTA, and the graded responses $r_i$ are kept alongside it. The response is computed in a single step from the current drive, so the time course of PV inhibition is not modelled.
 
-Equation (5.1) is a special case of the standard normalisation model in Equation (2.1), with $n = 1$, $\gamma = N/\lambda$ and $\sigma = N\varepsilon/\lambda$ for $\lambda > 0$. Writing the pool as a mean instead of a sum does not change the operator, but it gives $\lambda$ a meaning that does not depend on the number of minicolumns. The exponent is fixed at one, the simplest case, so that the steepness of the response is not an additional parameter.
+Equation (5.3) is a special case of the standard normalisation model in Equation (2.1), with $n = 1$, $\gamma = N/\lambda$ and $\sigma = N\varepsilon/\lambda$ for $\lambda > 0$. Writing the pool as a mean instead of a sum does not change the operator, but it gives $\lambda$ a meaning that does not depend on the number of minicolumns. The exponent is fixed at one, the simplest case, so that the steepness of the response is not an additional parameter.
 
 The three parameters are not independent. Multiplying $\theta$ by a constant and dividing $\varepsilon$ and $\lambda$ by the same constant leaves every $a_i$ unchanged. One of them can therefore be fixed freely, and the reference model uses $\lambda = 1$. Section 5.6 describes how $\varepsilon$ and $\theta$ are then set. When the strength of PV inhibition is varied to test H1a, $\varepsilon$ and $\theta$ keep these values.
 
 ### 5.4.2 An Input-Dependent Threshold
 
-Combining Equations (5.1) and (5.2) shows what the operator does to the drive. Minicolumn *i* is active if
+Combining Equations (5.3) and (5.4) shows what the operator does to the drive. Minicolumn *i* is active if
 
-$$d_i > \theta\varepsilon + \theta\lambda\bar{d}. \tag{5.3}$$
+$$d_i > \theta\varepsilon + \theta\lambda\bar{d}. \tag{5.5}$$
 
 PV inhibition thus acts as a threshold on the drive that rises with the mean drive of the population. Three properties follow.
 
@@ -38,10 +70,10 @@ Third, without PV inhibition ($\lambda = 0$) the second term disappears and a fi
 
 The constant $\varepsilon$ decides whether the operator can respond to input strength at all. If the drive of every minicolumn is multiplied by a gain $g > 0$, the response becomes
 
-$$r_i(g) = \frac{g\,d_i}{\varepsilon + \lambda g \bar{d}} = \frac{d_i}{\varepsilon/g + \lambda \bar{d}}. \tag{5.4}$$
+$$r_i(g) = \frac{g\,d_i}{\varepsilon + \lambda g \bar{d}} = \frac{d_i}{\varepsilon/g + \lambda \bar{d}}. \tag{5.6}$$
 
 For $\varepsilon = 0$ the gain cancels. The operator then selects the same minicolumns at every input strength, which makes it as insensitive to strength as kWTA, and the first criterion of RQ3 could not be met.
 
-For $\varepsilon > 0$ and $\lambda > 0$, the response of every driven minicolumn rises with the gain, so a stronger version of the same pattern can enlarge the assembly but never shrink it. The two limits of Equation (5.4) show where this matters. As *g* approaches zero, all responses approach zero and the assembly becomes empty. As *g* grows, each response approaches $d_i/(\lambda\bar{d})$ and the influence of $\varepsilon$ disappears. Relative to its value at $g = 1$, a response can rise by at most a factor of $1 + \varepsilon/(\lambda\bar{d})$. With $\lambda = 1$ and $\varepsilon$ set to one tenth of the mean reference drive, as in this thesis, this is an increase of about 10 % for a typical reference input. The operator is therefore expected to respond strongly to inputs weaker than the reference and only to a limited extent to stronger ones.
+For $\varepsilon > 0$ and $\lambda > 0$, the response of every driven minicolumn rises with the gain, so a stronger version of the same pattern can enlarge the assembly but never shrink it. The two limits of Equation (5.6) show where this matters. As *g* approaches zero, all responses approach zero and the assembly becomes empty. As *g* grows, each response approaches $d_i/(\lambda\bar{d})$ and the influence of $\varepsilon$ disappears. Relative to its value at $g = 1$, a response can rise by at most a factor of $1 + \varepsilon/(\lambda\bar{d})$. With $\lambda = 1$ and $\varepsilon$ set to one tenth of the mean reference drive, as in this thesis, this is an increase of about 10 % for a typical reference input. The operator is therefore expected to respond strongly to inputs weaker than the reference and only to a limited extent to stronger ones.
 
 These properties describe what the operator can do. Whether the assembly size changes in practice depends on how the drives are distributed around the threshold, which is why it is tested in the gate and not assumed.

@@ -9,6 +9,72 @@
 
 \section{Column Model and kWTA Baseline}
 \label{sec:meth-column}
+
+Both inhibition rules compared in this chapter act on the same column model. This section describes how the model computes 
+the drive to each minicolumn, how the kWTA baseline selects from it, and which parts of the model are switched off.
+
+\subsection{From Input to Overlap}
+\label{subsec:meth-overlap}
+
+The column model is the Spatial Pooler of Section~\ref{subsec:comp-sp}, as implemented in the HALO framework. It has 
+$N = 2048$ minicolumns, which stand for the L2/3 population. Its input is a binary vector $x$ of $M = 256$ bits from a scalar encoder,
+which represents a number as a block of 21 neighbouring active bits. Similar numbers therefore share active bits, and every
+encoded number activates the same number of bits.
+
+Each minicolumn has a potential pool of half the input bits, drawn at random. The permanence of each synapse in this pool
+is drawn uniformly between 0.4 and 0.6, and a synapse is connected if its permanence is at least 0.5. About one quarter 
+of all possible synapses are therefore connected. With $C_{ij} = 1$ if
+input bit $j$ is connected to minicolumn $i$, and $C_{ij} = 0$ otherwise, the
+overlap of minicolumn $i$ is
+\begin{equation}
+  o_i = \sum_{j=1}^{M} C_{ij}\, x_j .
+  \label{eq:overlap}
+\end{equation}
+
+With 21 active bits, the expected overlap is $21 \times 0.25 = 5.25$. Because nothing has been learned, the overlaps differ
+between minicolumns only through their random connections.
+In the reference condition, the drive is equal to the overlap, $d_i = o_i$. Section~\ref{sec:meth-relay} describes how the drive is changed to vary input
+strength and background.
+\subsection{The kWTA Baseline}
+\label{subsec:meth-kwta}
+
+The baseline activates the $k$ minicolumns with the largest drive,
+\begin{equation}
+  a_i =
+  \begin{cases}
+    1 & \text{if } d_i \text{ is among the } k \text{ largest drives,} \\
+    0 & \text{otherwise,}
+  \end{cases}
+  \label{eq:kwta}
+\end{equation}
+with $k = \lfloor 0.02\,N \rfloor = 40$. The target of 2\,\% is the typical
+value for the Spatial Pooler~\cite{cui2017sp}, and the selection is global, so
+all minicolumns compete with each other.
+
+Two properties matter for the comparison. First, the assembly always contains
+exactly $k$ minicolumns. Only the ranking of the drives counts, so multiplying
+all drives by the same factor or adding the same amount to all of them does not
+change its size. This holds even if every drive is zero. Second, overlaps are
+integers, so several minicolumns often share the drive at the cut-off. Which of
+them are selected is then arbitrary, whereas a rule based on a threshold treats
+minicolumns with equal drive alike.
+
+The Spatial Pooler can also apply a stimulus threshold, a minimum overlap that a
+minicolumn must reach before it can compete. It is set to zero here, so that no
+second mechanism silences weakly driven minicolumns and the two inhibition rules
+are compared directly.
+
+\subsection{Learning, Boosting and Temporal Memory}
+\label{subsec:meth-frozen}
+
+Learning, boosting and Temporal Memory are switched off in the gate. Without
+learning, the permanences keep their initial values, so all conditions of a run
+use the same connections. Boosting raises the drive of minicolumns that are
+rarely active and so evens out activity across the population. It would work
+against a variable assembly size, which is what the gate measures. Temporal
+Memory is not needed, because the gate presents single inputs and not sequences.
+The gate therefore tests the inhibition rule and not a trained column.
+
 \section{The PV Operator}
 \label{sec:meth-pv}
 The baseline of Section~\ref{sec:meth-column} selects a fixed number of minicolumns by rank. The PV operator replaces this
